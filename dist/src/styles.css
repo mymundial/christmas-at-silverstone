@@ -19389,3 +19389,8 @@ button .onboarding-cta-guide-arrow,button .onboarding-cta-comet-arrow{display:no
 }
 .nav-view[data-view="missions"] .row-action{min-width:0!important;width:54px!important;}
 .nav-view[data-view="missions"] .row-status{min-width:54px!important;width:54px!important;padding-inline:2px!important;}
+
+/* Tracker telemetry: compact readouts, uniform value sizing. */
+.nav-view[data-view="radar"] .status-strip{min-height:64px!important;}
+.nav-view[data-view="radar"] .status-cell{min-height:0!important;padding:10px 4px!important;}
+.nav-view[data-view="radar"] .status-value{font-size:clamp(14px,4.32vw,20px)!important;}
