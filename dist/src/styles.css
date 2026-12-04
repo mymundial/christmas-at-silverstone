@@ -19307,3 +19307,30 @@ button .onboarding-cta-guide-arrow,button .onboarding-cta-comet-arrow{display:no
   min-height:0!important;
   max-height:none!important;
 }
+
+
+/* Approved mobile onboarding refinement: main headings and location benefit copy only. */
+.briefing-page .briefing-welcome h1,
+.location-permission-page .location-permission-title,
+.gps-status-page .gps-status-main h1.gps-finding-title,
+.gps-status-page .gps-status-main h1.gps-status-compact-title,
+.elf-setup-page .elf-onboard-title,
+.pitcrew-onboard-page .pitcrew-onboard-title{
+  font-size:clamp(21.6px,6.18vw,40.8px)!important;
+}
+@media(max-width:390px){
+  .location-permission-page .location-permission-title{font-size:clamp(21.6px,6vw,33.6px)!important;}
+}
+@media(max-height:610px){
+  .briefing-page .briefing-welcome h1,
+  .location-permission-page .location-permission-title,
+  .gps-status-page .gps-status-main h1.gps-finding-title,
+  .gps-status-page .gps-status-main h1.gps-status-compact-title,
+  .elf-setup-page .elf-onboard-title,
+  .pitcrew-onboard-page .pitcrew-onboard-title{font-size:clamp(21.6px,5.76vw,34.8px)!important;}
+}
+.location-permission-page .location-permission-benefit > span:last-child{
+  flex:1 1 0%!important;
+  text-align:center!important;
+  align-self:center!important;
+}
