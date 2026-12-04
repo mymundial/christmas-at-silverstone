@@ -19316,10 +19316,10 @@ button .onboarding-cta-guide-arrow,button .onboarding-cta-comet-arrow{display:no
 .gps-status-page .gps-status-main h1.gps-status-compact-title,
 .elf-setup-page .elf-onboard-title,
 .pitcrew-onboard-page .pitcrew-onboard-title{
-  font-size:clamp(21.6px,6.18vw,40.8px)!important;
+  font-size:clamp(23.76px,6.798vw,44.88px)!important;
 }
 @media(max-width:390px){
-  .location-permission-page .location-permission-title{font-size:clamp(21.6px,6vw,33.6px)!important;}
+  .location-permission-page .location-permission-title{font-size:clamp(23.76px,6.6vw,36.96px)!important;}
 }
 @media(max-height:610px){
   .briefing-page .briefing-welcome h1,
@@ -19327,10 +19327,34 @@ button .onboarding-cta-guide-arrow,button .onboarding-cta-comet-arrow{display:no
   .gps-status-page .gps-status-main h1.gps-finding-title,
   .gps-status-page .gps-status-main h1.gps-status-compact-title,
   .elf-setup-page .elf-onboard-title,
-  .pitcrew-onboard-page .pitcrew-onboard-title{font-size:clamp(21.6px,5.76vw,34.8px)!important;}
+  .pitcrew-onboard-page .pitcrew-onboard-title{font-size:clamp(23.76px,6.336vw,38.28px)!important;}
+}
+/* Symmetric columns centre the copy on the full row, independent of the icon. */
+.location-permission-page .location-permission-benefit{
+  display:grid!important;
+  grid-template-columns:clamp(44px,11vw,58px) minmax(0,1fr) clamp(44px,11vw,58px)!important;
+  align-items:center!important;
 }
 .location-permission-page .location-permission-benefit > span:last-child{
-  flex:1 1 0%!important;
+  grid-column:2!important;
   text-align:center!important;
   align-self:center!important;
+  white-space:normal!important;
+}
+/* Match the combined existing GPS result progress and icon top margins. */
+.briefing-page .briefing-welcome-progress,
+.location-permission-page .location-permission-progress,
+.elf-setup-page .elf-onboard-progress,
+.pitcrew-onboard-page .pitcrew-onboard-progress,
+.gps-finding-page .gps-status-progress{
+  margin-bottom:calc(clamp(8px,1.7dvh,16px) + clamp(10px,1.6dvh,16px))!important;
+}
+@media(max-height:610px){
+  .briefing-page .briefing-welcome-progress,
+  .location-permission-page .location-permission-progress,
+  .elf-setup-page .elf-onboard-progress,
+  .pitcrew-onboard-page .pitcrew-onboard-progress,
+  .gps-finding-page .gps-status-progress{
+    margin-bottom:calc(6px + clamp(6px,1dvh,10px))!important;
+  }
 }
