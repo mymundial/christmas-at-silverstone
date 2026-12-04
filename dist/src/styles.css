@@ -19358,3 +19358,13 @@ button .onboarding-cta-guide-arrow,button .onboarding-cta-comet-arrow{display:no
     margin-bottom:calc(6px + clamp(6px,1dvh,10px))!important;
   }
 }
+
+/* Onboarding main description consistency. Location benefit labels and
+   other panel copy intentionally retain their existing typography. */
+.briefing-page .briefing-welcome-description,
+.location-permission-page .location-permission-description,
+.gps-status-page .gps-status-main > p,
+.gps-finding-page .gps-finding-description,
+.elf-setup-page .elf-onboard-description{
+  font-size:12.75px!important;
+}
