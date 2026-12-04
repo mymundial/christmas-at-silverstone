@@ -19378,9 +19378,11 @@ button .onboarding-cta-guide-arrow,button .onboarding-cta-comet-arrow{display:no
 
 /* Pit Stops only: approved compact columns; retain activation typography. */
 .nav-view[data-view="missions"] .mission-row{
-  grid-template-columns:28px minmax(0,1fr) 54px!important;
+  grid-template-columns:34px minmax(0,1fr) 54px!important;
   gap:4px!important;
   padding-inline:8px!important;
+  padding-block:12px!important;
+  min-height:0!important;
 }
 .nav-view[data-view="missions"] .mission-index{
   width:28px!important;height:28px!important;font-size:12px!important;
