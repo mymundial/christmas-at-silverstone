@@ -19368,3 +19368,10 @@ button .onboarding-cta-guide-arrow,button .onboarding-cta-comet-arrow{display:no
 .elf-setup-page .elf-onboard-description{
   font-size:12.75px!important;
 }
+
+/* Pit Stops only: smaller activation titles and inline partner credit. */
+.nav-view[data-view="missions"] .mission-row h3{font-size:calc(var(--type-heading) * .8)!important;}
+.nav-view[data-view="missions"] .mission-row.partner-row .row-action{grid-template-columns:auto!important;gap:7px!important;}
+.nav-view[data-view="missions"] .mission-row.partner-row .mission-partner-line{display:flex!important;align-items:center!important;gap:5px!important;}
+.nav-view[data-view="missions"] .mission-row.partner-row .mission-partner-line .care-bears-index-heart{width:clamp(26px,7vw,36px)!important;flex:0 0 auto!important;height:auto!important;}
+.nav-view[data-view="missions"] .mission-row.partner-row .mission-partner-line span{min-width:0;}
