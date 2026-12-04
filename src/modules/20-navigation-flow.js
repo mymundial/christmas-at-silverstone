@@ -11,11 +11,12 @@
     document.querySelectorAll('[data-dismiss-messages]').forEach(b=>b.addEventListener('click',dismissMessageAlert));
     document.querySelectorAll('[data-tune-elf]').forEach(b=>b.addEventListener('click',()=>openElfTuner()));
     document.querySelectorAll('[data-elf-onboard]').forEach(b=>b.addEventListener('click',()=>{
+      const on=b.dataset.elfOnboard==='enable';
+      state.audio=on;
       state.elfPromptSeen=true;save();
-      if(b.dataset.elfOnboard==='tune'){
-        ping(780,.06,.04);haptic(25);
-        set({missionOpen:'elf-radio',missionReturnNav:'radar'});
-      }else render();
+      if(on){try{ensureAudio();ping(660,.08,.025);}catch{}}
+      else stopStatic();
+      render();
     }));
     document.querySelectorAll('[data-pitcrew-players]').forEach(b=>b.addEventListener('click',()=>{
       const next=Math.max(1,Math.min(4,(Number(state.pitCrewPlayers)||1)+Number(b.dataset.pitcrewPlayers)));

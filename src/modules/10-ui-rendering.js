@@ -261,16 +261,15 @@
   function renderElfOnboarding(){
     return `<section class="onboard with-masthead setup-page elf-setup-page">${topBar()}
       <div class="elf-onboard-content">
-        <p class="elf-onboard-kicker">STEP 3 OF 4 · RADIO</p>
+        <p class="elf-onboard-kicker">STEP 3 OF 4 · AUDIO</p>
         <div class="elf-onboard-progress" aria-label="Onboarding step 3 of 4"><i class="complete"></i><i class="complete"></i><i class="active"></i><i></i></div>
-        <h1 class="elf-onboard-title"><span>TURN UP</span><span>ELF FM!</span></h1>
-        <div class="elf-onboard-art" aria-label="Two elves in racing suits">
-          <div class="elf-onboard-portrait"><img src="./assets/elf-fm-elf-one.webp" alt="Elf in a red racing suit"></div>
-          <div class="elf-onboard-portrait"><img src="./assets/elf-fm-elf-two.webp" alt="Second elf in a red racing suit"></div>
+        <h1 class="elf-onboard-title"><span>TURN UP THE</span><span>CHRISTMAS MAGIC!</span></h1>
+        <div class="elf-onboard-art" aria-label="Christmas bell">
+          <div class="elf-onboard-portrait"><img src="./assets/mission-audio-bell.webp" alt=""></div>
         </div>
-        <p class="elf-onboard-description"><span>Tune in to <strong>87.7</strong> to listen to <strong>ELF FM</strong>.</span><span>The radio stays off until you turn it on!</span></p>
-        <button type="button" class="btn primary wide elf-onboard-primary" data-elf-onboard="tune"><span>TURN ON ELF FM</span></button>
-        <button type="button" class="elf-onboard-secondary" data-elf-onboard="continue">CONTINUE WITHOUT RADIO</button>
+        <p class="elf-onboard-description">Enable audio to hear mission transmissions, music and sound effects as you travel around Silverstone.</p>
+        <button type="button" class="btn primary wide elf-onboard-primary" data-elf-onboard="enable"><span>ENABLE AUDIO</span></button>
+        <button type="button" class="elf-onboard-secondary" data-elf-onboard="continue">CONTINUE WITHOUT AUDIO</button>
       </div>
     </section>`;
   }
