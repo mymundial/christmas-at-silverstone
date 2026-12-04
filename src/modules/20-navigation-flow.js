@@ -49,7 +49,7 @@
     }));
     document.querySelectorAll('[data-gps-status]').forEach(b=>b.addEventListener('click',()=>{
       if(b.dataset.gpsStatus==='retry'){startLiveExperience();return;}
-      if(b.dataset.gpsStatus==='demo'){if(cancelLocationOnboardingSearch) cancelLocationOnboardingSearch();locationOnboardingAttempt++;startDemoExperience();return;}
+      if(b.dataset.gpsStatus==='demo'){locationOnboardingAttempt++;startDemoExperience();return;}
       if(b.dataset.gpsStatus==='continue'){completeConnectedLocationOnboarding();return;}
     }));
     document.querySelectorAll('[data-start-mission]').forEach(b=>b.addEventListener('click',()=>openMission(b.dataset.startMission)));
@@ -230,61 +230,39 @@
     save();render();
   }
 
-  // Onboarding owns a cancellable GPS watch, separate from circuit tracking.
+  // The search animation is theatrical; the outcome is always determined by real GPS.
+  // A hard 10-second deadline limits prolonged searching even if permission is stalled.
   let locationOnboardingAttempt=0;
   let locationOnboardingOutcome=null;
-  let cancelLocationOnboardingSearch=null;
   const LOCATION_SEARCH_MIN_MS=2500;
-  const LOCATION_SEARCH_TIMEOUT_MS=20000;
+  const LOCATION_SEARCH_TIMEOUT_MS=10000;
   function startLiveExperience(){
-    if(cancelLocationOnboardingSearch) cancelLocationOnboardingSearch();
     const attempt=++locationOnboardingAttempt;
     locationOnboardingOutcome=null;
     const started=Date.now();
-    let settled=false, watchId=null, hardDeadline=null, resultTimer=null;
-    let lastReason='timeout', permissionState=null;
-    const geo=navigator.geolocation;
-    function stopSearch(){
-      clearTimeout(hardDeadline);
-      if(watchId!==null){try{geo.clearWatch(watchId);}catch{} watchId=null;}
-    }
-    function cancel(){settled=true;stopSearch();clearTimeout(resultTimer);}
-    cancelLocationOnboardingSearch=cancel;
+    let settled=false;
     state.bootDone='location-finding';save();render();
+    const hardDeadline=setTimeout(()=>finish({status:'failed',reason:'timeout'}),LOCATION_SEARCH_TIMEOUT_MS);
     function finish(outcome){
       if(settled||attempt!==locationOnboardingAttempt)return;
-      settled=true;stopSearch();
+      settled=true;clearTimeout(hardDeadline);
       const minWait=Math.max(0,LOCATION_SEARCH_MIN_MS-(Date.now()-started));
-      resultTimer=setTimeout(()=>{
+      setTimeout(()=>{
         if(attempt!==locationOnboardingAttempt||state.onboarded||state.bootDone!=='location-finding')return;
-        cancelLocationOnboardingSearch=null;
         locationOnboardingOutcome=outcome;
         state.bootDone='location-result';save();render();
       },minWait);
     }
-    if(!geo){finish({status:'failed',reason:'unavailable'});return;}
-    hardDeadline=setTimeout(()=>finish({status:'failed',reason:permissionState==='denied'?'denied':lastReason}),LOCATION_SEARCH_TIMEOUT_MS);
-    // Query anew on every attempt, but never gate the actual request on this
-    // optional API: Safari may omit it or report stale permission state.
+    if(!navigator.geolocation){finish({status:'failed',reason:'unavailable'});return;}
     try{
-      if(navigator.permissions?.query) navigator.permissions.query({name:'geolocation'}).then(p=>{
-        if(!settled&&attempt===locationOnboardingAttempt) permissionState=p.state;
-      }).catch(()=>{});
-    }catch{}
-    try{
-      const id=geo.watchPosition(pos=>{
+      navigator.geolocation.getCurrentPosition(pos=>{
         if(!Number.isFinite(pos.coords.latitude)||!Number.isFinite(pos.coords.longitude)){
-          lastReason='unavailable';return;
+          finish({status:'failed',reason:'unavailable'});return;
         }
         finish({status:'connected',position:pos});
       },err=>{
-        if(settled||attempt!==locationOnboardingAttempt)return;
-        lastReason=err.code===1?'denied':err.code===3?'timeout':'unavailable';
-        if(err.code===1) finish({status:'failed',reason:'denied'});
-        // Temporary errors can recover while the watch remains active.
+        finish({status:'failed',reason:err.code===1?'denied':err.code===3?'timeout':'unavailable'});
       },{enableHighAccuracy:true,timeout:LOCATION_SEARCH_TIMEOUT_MS,maximumAge:0});
-      watchId=id;
-      if(settled) stopSearch();
     }catch{finish({status:'failed',reason:'unavailable'});}
   }
   function completeConnectedLocationOnboarding(){
