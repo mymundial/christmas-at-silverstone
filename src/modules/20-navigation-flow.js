@@ -48,7 +48,7 @@
       startLiveExperience();
     }));
     document.querySelectorAll('[data-gps-status]').forEach(b=>b.addEventListener('click',()=>{
-      if(b.dataset.gpsStatus==='retry'){startLiveExperience();return;}
+      if(b.dataset.gpsStatus==='retry'){reloadLocationOnboarding();return;}
       if(b.dataset.gpsStatus==='demo'){locationOnboardingAttempt++;startDemoExperience();return;}
       if(b.dataset.gpsStatus==='continue'){completeConnectedLocationOnboarding();return;}
     }));
@@ -236,6 +236,31 @@
   let locationOnboardingOutcome=null;
   const LOCATION_SEARCH_MIN_MS=2500;
   const LOCATION_SEARCH_TIMEOUT_MS=10000;
+  const LOCATION_RETRY_STORAGE=STORAGE+':location-retry';
+  let locationReloadPending=false;
+  function reloadLocationOnboarding(){
+    if(locationReloadPending||state.onboarded||state.bootDone!=='location-result')return;
+    locationReloadPending=true;
+    try{
+      save();
+      sessionStorage.setItem(LOCATION_RETRY_STORAGE,'1');
+      window.location.reload();
+    }catch{
+      try{sessionStorage.removeItem(LOCATION_RETRY_STORAGE);}catch{}
+      locationReloadPending=false;
+      startLiveExperience();
+    }
+  }
+  function resumeLocationOnboardingRetry(){
+    let pending=false;
+    try{
+      pending=sessionStorage.getItem(LOCATION_RETRY_STORAGE)==='1';
+      if(pending)sessionStorage.removeItem(LOCATION_RETRY_STORAGE);
+    }catch{return false;}
+    if(!pending||state.onboarded||state.bootDone!=='location')return false;
+    startLiveExperience();
+    return true;
+  }
   function startLiveExperience(){
     const attempt=++locationOnboardingAttempt;
     locationOnboardingOutcome=null;

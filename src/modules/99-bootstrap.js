@@ -18,7 +18,7 @@
   if(IS_ADMIN){renderAdmin();}
   else {
     if(state.onboarded) ensureOpeningMessage();
-    render();
+    if(!resumeLocationOnboardingRetry())render();
     if(state.onboarded&&state.mode==='live'&&state.gpsEnabled!==false) startGpsWatch();
     if(state.onboarded&&state.mode==='demo'){clearDemo();makeNoGpsCheckpointReady();render();}
   }
