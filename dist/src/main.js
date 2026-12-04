@@ -899,7 +899,11 @@
       const resultTitle=connected?'<span>LOCATION</span><span>CONNECTED!</span>':'<span>LOCATION</span><span>NOT CONNECTED</span>';
       const detail=connected
         ? `<span>Accurate to about ${accuracy===null?'—':`<strong>${accuracy} m</strong>`}.</span><span>We’ll tell you when a pit stop is close.</span>`
-        : 'We couldn’t establish your location.<br>Check your signal and location settings,<br>then try again.';
+        : result?.reason==='denied'
+          ? 'Location access is blocked.<br>In Safari’s page menu, open Website Settings and allow Location. Check Location Services in your phone settings, then try again. If still blocked, reload the page.'
+          : result?.reason==='timeout'
+            ? 'We couldn’t find you in time.<br>Check that Location Services are on, move somewhere with a clearer signal, then try again.'
+            : 'Your location is currently unavailable.<br>Check Location Services and your signal, then try again.';
       const controls=failed?`<button type="button" class="gps-status-demo-link" data-gps-status="demo"><span>CONTINUE WITHOUT GPS</span></button>`:'';
       const retryControl=failed?`<button type="button" class="btn primary wide gps-status-main-btn gps-retry-btn" data-gps-status="retry"><span>TRY AGAIN</span></button>`:'';
       const continueControl=connected?`<button type="button" class="btn primary wide gps-status-main-btn gps-retry-btn" data-gps-status="continue"><span>CONTINUE</span></button>`:'';
@@ -1520,7 +1524,7 @@
     }));
     document.querySelectorAll('[data-gps-status]').forEach(b=>b.addEventListener('click',()=>{
       if(b.dataset.gpsStatus==='retry'){startLiveExperience();return;}
-      if(b.dataset.gpsStatus==='demo'){locationOnboardingAttempt++;startDemoExperience();return;}
+      if(b.dataset.gpsStatus==='demo'){if(cancelLocationOnboardingSearch) cancelLocationOnboardingSearch();locationOnboardingAttempt++;startDemoExperience();return;}
       if(b.dataset.gpsStatus==='continue'){completeConnectedLocationOnboarding();return;}
     }));
     document.querySelectorAll('[data-start-mission]').forEach(b=>b.addEventListener('click',()=>openMission(b.dataset.startMission)));
@@ -1701,39 +1705,61 @@
     save();render();
   }
 
-  // The search animation is theatrical; the outcome is always determined by real GPS.
-  // A hard 10-second deadline limits prolonged searching even if permission is stalled.
+  // Onboarding owns a cancellable GPS watch, separate from circuit tracking.
   let locationOnboardingAttempt=0;
   let locationOnboardingOutcome=null;
+  let cancelLocationOnboardingSearch=null;
   const LOCATION_SEARCH_MIN_MS=2500;
-  const LOCATION_SEARCH_TIMEOUT_MS=10000;
+  const LOCATION_SEARCH_TIMEOUT_MS=20000;
   function startLiveExperience(){
+    if(cancelLocationOnboardingSearch) cancelLocationOnboardingSearch();
     const attempt=++locationOnboardingAttempt;
     locationOnboardingOutcome=null;
     const started=Date.now();
-    let settled=false;
+    let settled=false, watchId=null, hardDeadline=null, resultTimer=null;
+    let lastReason='timeout', permissionState=null;
+    const geo=navigator.geolocation;
+    function stopSearch(){
+      clearTimeout(hardDeadline);
+      if(watchId!==null){try{geo.clearWatch(watchId);}catch{} watchId=null;}
+    }
+    function cancel(){settled=true;stopSearch();clearTimeout(resultTimer);}
+    cancelLocationOnboardingSearch=cancel;
     state.bootDone='location-finding';save();render();
-    const hardDeadline=setTimeout(()=>finish({status:'failed',reason:'timeout'}),LOCATION_SEARCH_TIMEOUT_MS);
     function finish(outcome){
       if(settled||attempt!==locationOnboardingAttempt)return;
-      settled=true;clearTimeout(hardDeadline);
+      settled=true;stopSearch();
       const minWait=Math.max(0,LOCATION_SEARCH_MIN_MS-(Date.now()-started));
-      setTimeout(()=>{
+      resultTimer=setTimeout(()=>{
         if(attempt!==locationOnboardingAttempt||state.onboarded||state.bootDone!=='location-finding')return;
+        cancelLocationOnboardingSearch=null;
         locationOnboardingOutcome=outcome;
         state.bootDone='location-result';save();render();
       },minWait);
     }
-    if(!navigator.geolocation){finish({status:'failed',reason:'unavailable'});return;}
+    if(!geo){finish({status:'failed',reason:'unavailable'});return;}
+    hardDeadline=setTimeout(()=>finish({status:'failed',reason:permissionState==='denied'?'denied':lastReason}),LOCATION_SEARCH_TIMEOUT_MS);
+    // Query anew on every attempt, but never gate the actual request on this
+    // optional API: Safari may omit it or report stale permission state.
     try{
-      navigator.geolocation.getCurrentPosition(pos=>{
+      if(navigator.permissions?.query) navigator.permissions.query({name:'geolocation'}).then(p=>{
+        if(!settled&&attempt===locationOnboardingAttempt) permissionState=p.state;
+      }).catch(()=>{});
+    }catch{}
+    try{
+      const id=geo.watchPosition(pos=>{
         if(!Number.isFinite(pos.coords.latitude)||!Number.isFinite(pos.coords.longitude)){
-          finish({status:'failed',reason:'unavailable'});return;
+          lastReason='unavailable';return;
         }
         finish({status:'connected',position:pos});
       },err=>{
-        finish({status:'failed',reason:err.code===1?'denied':err.code===3?'timeout':'unavailable'});
+        if(settled||attempt!==locationOnboardingAttempt)return;
+        lastReason=err.code===1?'denied':err.code===3?'timeout':'unavailable';
+        if(err.code===1) finish({status:'failed',reason:'denied'});
+        // Temporary errors can recover while the watch remains active.
       },{enableHighAccuracy:true,timeout:LOCATION_SEARCH_TIMEOUT_MS,maximumAge:0});
+      watchId=id;
+      if(settled) stopSearch();
     }catch{finish({status:'failed',reason:'unavailable'});}
   }
   function completeConnectedLocationOnboarding(){
@@ -3521,7 +3547,6 @@
       {id:'white',name:'White',rgb:'247,250,255'}
     ];
 
-    const SNOWFLAKE_ASSETS=['./assets/care-bears-snowflake-1.webp','./assets/care-bears-snowflake-2.webp','./assets/care-bears-snowflake-3.webp','./assets/care-bears-snowflake-4.webp'];
     const TARGET_CAPTURES=8;
     let cleared=0;
     let finished=false;
@@ -3531,7 +3556,6 @@
     let signatureBag=[];
     let liveItems=new Set();
     let capturedSignatures=[];
-    let snowflakeIndex=0;
     const energyHitAudio=[
       './assets/power-pulse-energy-hit-1.mp3',
       './assets/power-pulse-energy-hit-2.mp3',
@@ -3792,7 +3816,6 @@
       if(liveItems.size>=cfg.maxConcurrent) return;
       const signature=nextSignature();
       const pos=randomPos();
-      const snowflakeSrc=SNOWFLAKE_ASSETS[snowflakeIndex++%SNOWFLAKE_ASSETS.length];
       const el=document.createElement('button');
       el.type='button';
       el.className=`starstream-signature emotion-signature energy-${signature.id} is-entering`;
@@ -3802,7 +3825,7 @@
       el.setAttribute('aria-label','Catch Christmas sparkle');
       el.innerHTML=`
         <span class="signature-core power-pulse-energy-core" aria-hidden="true">
-          <img class="powerup-snowflake-art" src="${snowflakeSrc}" alt="" draggable="false">
+          <img class="powerup-snowflake-art" src="./assets/silverstone-snowflake-white.webp" alt="" draggable="false">
         </span>
         <span class="signature-scan" aria-hidden="true"></span>`;
       layer.appendChild(el);

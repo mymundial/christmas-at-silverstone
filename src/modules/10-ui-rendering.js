@@ -178,7 +178,11 @@
       const resultTitle=connected?'<span>LOCATION</span><span>CONNECTED!</span>':'<span>LOCATION</span><span>NOT CONNECTED</span>';
       const detail=connected
         ? `<span>Accurate to about ${accuracy===null?'—':`<strong>${accuracy} m</strong>`}.</span><span>We’ll tell you when a pit stop is close.</span>`
-        : 'We couldn’t establish your location.<br>Check your signal and location settings,<br>then try again.';
+        : result?.reason==='denied'
+          ? 'Location access is blocked.<br>In Safari’s page menu, open Website Settings and allow Location. Check Location Services in your phone settings, then try again. If still blocked, reload the page.'
+          : result?.reason==='timeout'
+            ? 'We couldn’t find you in time.<br>Check that Location Services are on, move somewhere with a clearer signal, then try again.'
+            : 'Your location is currently unavailable.<br>Check Location Services and your signal, then try again.';
       const controls=failed?`<button type="button" class="gps-status-demo-link" data-gps-status="demo"><span>CONTINUE WITHOUT GPS</span></button>`:'';
       const retryControl=failed?`<button type="button" class="btn primary wide gps-status-main-btn gps-retry-btn" data-gps-status="retry"><span>TRY AGAIN</span></button>`:'';
       const continueControl=connected?`<button type="button" class="btn primary wide gps-status-main-btn gps-retry-btn" data-gps-status="continue"><span>CONTINUE</span></button>`:'';
