@@ -2,7 +2,17 @@
   // These radii never participate in checkpoint detection or mission unlocking.
   const MUSIC_DEFAULT_RADIUS=120;
   const MUSIC_TRACKS=Object.freeze({
-    background:{src:'./assets/christmas-game-loop.mp3',volume:.25}
+    background:{src:'./assets/christmas-game-loop.mp3',volume:.25},
+    entry:{src:'./assets/installation-music-entry.mp3',volume:.25},
+    velocity:{src:'./assets/installation-music-velocity.mp3',volume:.25},
+    power:{src:'./assets/installation-music-power.mp3',volume:.25},
+    spirit:{src:'./assets/installation-music-spirit.mp3',volume:.25},
+    escapade:{src:'./assets/installation-music-escapade.mp3',volume:.25},
+    comet:{src:'./assets/installation-music-comet.mp3',volume:.25},
+    jingle:{src:'./assets/installation-music-jingle.mp3',volume:.25},
+    lando:{src:'./assets/installation-music-lando.mp3',volume:.25},
+    aurora:{src:'./assets/installation-music-aurora.mp3',volume:.25},
+    lapland:{src:'./assets/installation-music-lapland.mp3',volume:.25}
   });
   let musicElement=null,musicGain=null,musicGraphFailed=false;
   let musicCurrent=null,musicRequested=null,musicSwitchTimer=0,musicVersion=0;
@@ -12,7 +22,7 @@
   const musicNarrativeLocks=new Set();
 
   function musicHasConsent(){return !IS_ADMIN&&state.audio&&(state.elfPromptSeen||state.elfUnlocked);}
-  function musicTrackVolume(id){return id==='lapland'&&musicParty&&state.missionOpen==='lapland'?.9:MUSIC_TRACKS[id]?.volume??.25;}
+  function musicTrackVolume(id){return MUSIC_TRACKS[id]?.volume??.25;}
   function musicDesired(){
     if(!musicHasConsent()||musicNarrativeLocks.size||state.missionOpen==='elf-radio'||state.elfAudioOn)return null;
     if(state.mode!=='live'||state.gpsEnabled===false)return MUSIC_TRACKS[state.missionOpen]?state.missionOpen:'background';

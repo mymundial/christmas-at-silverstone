@@ -73,7 +73,7 @@
       lastLane=lane;
       return lane;
     }
-    function startMusic(){syncMissionMusic(true,true);}
+    function startMusic(){syncMissionMusic(true);}
     function ensureMusic(){syncMissionMusic(true);}
     function stopMusic(){/* The location music channel outlives gameplay. */}
     function playCompletionSound(){
