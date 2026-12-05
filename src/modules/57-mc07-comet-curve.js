@@ -55,7 +55,6 @@
     let lastBeat=-1;
     let lastLane='';
     let notes=[];
-    let music=null;
     let completionSfx=null;
     // Capture whether ELF FM was genuinely playing before Comet Curve took
     // audio priority. Used as a second restore path after mission teardown.
@@ -74,39 +73,13 @@
       lastLane=lane;
       return lane;
     }
-    function startMusic(){
-      if(!state.audio) return;
-      beginMissionAudioRadioOverride('comet');
-      try{
-        music=new Audio('./assets/comet-curve-rhythm.mp3');
-        music.preload='auto';
-        music.volume=.66;
-        music.loop=true;
-        music.currentTime=0;
-        const play=music.play();
-        if(play&&typeof play.catch==='function') play.catch(()=>endMissionAudioRadioOverride('comet'));
-      }catch{music=null;endMissionAudioRadioOverride('comet');}
-    }
-    function ensureMusic(){
-      if(!state.audio||!music||!music.paused) return;
-      music.play().catch(()=>{});
-    }
-    function stopMusic(){
-      if(!music) return;
-      try{
-        music.loop=false;
-        music.volume=0;
-        music.pause();
-        music.currentTime=0;
-        music.removeAttribute('src');
-        music.load();
-      }catch{}
-      music=null;
-    }
+    function startMusic(){syncMissionMusic(true,true);}
+    function ensureMusic(){syncMissionMusic(true);}
+    function stopMusic(){/* The location music channel outlives gameplay. */}
     function playCompletionSound(){
       if(!state.audio){endMissionAudioRadioOverride('comet');return;}
       try{
-        completionSfx=new Audio('./assets/comet-curve-complete.mp3');
+        completionSfx=createMissionCue('complete');
         completionSfx.preload='auto';
         completionSfx.volume=.86;
         completionSfx.currentTime=0;

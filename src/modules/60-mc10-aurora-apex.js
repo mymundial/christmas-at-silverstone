@@ -61,24 +61,19 @@
     window.addEventListener('resize',scheduleAuroraFit);
     scheduleAuroraFit();
 
-    const lockAudio=new Audio('./assets/aurora-ring-lock.wav');
+    const lockAudio=createMissionCue('success');
     lockAudio.preload='auto';
     lockAudio.volume=.78;
     // Supplied incorrect-alignment cue, attenuated in the asset and at playback.
-    const wrongAudio=new Audio('./assets/aurora-wrong.mp3');
+    const wrongAudio=createMissionCue('error');
     wrongAudio.preload='auto';
     wrongAudio.volume=.25;
-    const ambientAudio=new Audio('./assets/aurora-ambient-loop.wav');
-    ambientAudio.preload='auto';
-    ambientAudio.loop=true;
-    ambientAudio.volume=.17;
 
     let activeIndex=0;
     let finished=false;
     let raf=0;
     let lastTs=0;
     let completionTimer=0;
-    let ambientFadeRaf=0;
     const feedbackTimers=[];
 
     const normalise=a=>((a%360)+360)%360;
@@ -88,34 +83,6 @@
 
     function renderRing(key){
       ringEls[key].style.setProperty('--aurora-rotation',`${angles[key]}deg`);
-    }
-
-    function startAmbient(){
-      if(!state.audio||finished||!ambientAudio.paused)return;
-      beginMissionAudioRadioOverride('aurora');
-      ambientAudio.volume=.17;
-      try{
-        const play=ambientAudio.play();
-        if(play&&typeof play.catch==='function')play.catch(()=>{});
-      }catch{}
-    }
-
-    function fadeAmbientOut(duration=520){
-      cancelAnimationFrame(ambientFadeRaf);
-      if(ambientAudio.paused)return;
-      const from=ambientAudio.volume;
-      const started=performance.now();
-      const step=now=>{
-        const p=Math.min(1,(now-started)/duration);
-        ambientAudio.volume=Math.max(0,from*(1-p));
-        if(p<1)ambientFadeRaf=requestAnimationFrame(step);
-        else{
-          ambientFadeRaf=0;
-          try{ambientAudio.pause();ambientAudio.currentTime=0;ambientAudio.volume=.17;}catch{}
-          endMissionAudioRadioOverride('aurora');
-        }
-      };
-      ambientFadeRaf=requestAnimationFrame(step);
     }
 
     function playLockAudio(){
@@ -181,7 +148,6 @@
       }
       updateProgress();
       stateEl.textContent='Navigation route locked to the North Pole.';
-      fadeAmbientOut();
       ping(1090,.13,.04);
       feedbackTimers.push(setTimeout(()=>ping(1370,.18,.05),260));
       haptic([32,20,68]);
@@ -277,7 +243,6 @@
       event?.preventDefault?.();
       const key=activeKey();
       if(!key||finished)return;
-      startAmbient();
       const offset=Math.abs(signed(angles[key]));
       if(offset<=captureWindows[key]) lockRing(key);
       else missCapture(key);
@@ -287,7 +252,6 @@
     order.forEach(renderRing);
     updateStage();
     updateReadiness();
-    startAmbient();
     raf=requestAnimationFrame(frame);
 
     cleanupMission=()=>{
@@ -295,13 +259,11 @@
       cancelAnimationFrame(dialFitFrame);
       dial.style.removeProperty('width');
       cancelAnimationFrame(raf);
-      cancelAnimationFrame(ambientFadeRaf);
       clearTimeout(completionTimer);
       feedbackTimers.forEach(clearTimeout);
       alignBtn.removeEventListener('click',captureRing);
       try{lockAudio.pause();lockAudio.currentTime=0;}catch{}
       try{wrongAudio.pause();wrongAudio.currentTime=0;}catch{}
-      try{ambientAudio.pause();ambientAudio.currentTime=0;ambientAudio.volume=.17;}catch{}
       endMissionAudioRadioOverride('aurora');
     };
   }

@@ -6,7 +6,7 @@
 
   function getMc01BloomAudio(){
     if(!mc01BloomAudio){
-      mc01BloomAudio=new Audio('./assets/christmas-magic-01.mp3');
+      mc01BloomAudio=createMissionCue('complete');
       mc01BloomAudio.preload='auto';
       mc01BloomAudio.volume=.92;
     }

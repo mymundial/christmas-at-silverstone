@@ -6,9 +6,9 @@
     const progressHead=document.querySelector('.relay-progress-head');
     const progressBars=[...document.querySelectorAll('[data-relay-progress]')];
     const cycles=[1900,1650,1450,1300];
-    const relayFxShort=new Audio('./assets/mc03-relay-success-short.mp3');
-    const relayFxFull=new Audio('./assets/mc03-relay-success-full.mp3');
-    const relayFxMiss=new Audio('./assets/mc03-relay-miss.mp3');
+    const relayFxShort=createMissionCue('success');
+    const relayFxFull=createMissionCue('complete');
+    const relayFxMiss=createMissionCue('error');
     [relayFxShort,relayFxFull,relayFxMiss].forEach(a=>{a.preload='auto';try{a.load();}catch{}});
     function playRelayFx(a,volume=.9){
       if(!state.audio||!a)return;
@@ -162,11 +162,14 @@
       // Narrative transmissions take priority over ELF FM. Keep a trace of the
       // station underneath rather than stopping/restarting the live stream.
       if(radioWasOn) stopDuck=rampElementVolume(elfAudioEl,0,420);
+      pauseMusicForNarrative('relay-santa');
       if(state.audio) startStatic(.05);
       let introStatic=null,santaDelay=null,fallback=null,tailTimer=null,finished=false;
       const finish=()=>{
         if(finished)return;finished=true;
         clearTimeout(introStatic);clearTimeout(santaDelay);clearTimeout(fallback);clearTimeout(tailTimer);stopStatic();
+        try{santa.pause();santa.onended=null;santa.onerror=null;}catch{}
+        resumeMusicAfterNarrative('relay-santa');
         if(radioWasOn&&elfAudioEl){elfAudioEl.volume=0;rampElementVolume(elfAudioEl,previousRadioVolume,520);}
         setTimeout(()=>showCompletion('Comms Link Restored','Communications have been established and Mission Control is now connected to Santa-1.'),260);
       };
@@ -194,6 +197,7 @@
         if(santaCommsEl){santaCommsEl.onended=null;santaCommsEl.onerror=null;try{santaCommsEl.pause();santaCommsEl.currentTime=0;}catch{}}
         if(radioWasOn&&elfAudioEl)elfAudioEl.volume=previousRadioVolume;
         stopStatic();
+        resumeMusicAfterNarrative('relay-santa');
       };
       cleanupMission=()=>stopSantaTransmission(true);
     }
@@ -215,14 +219,7 @@
       // The short tap-confirmation remains; the final sound plays at RADIO.
       playRelayFx(relayFxShort,.9);haptic([20,25,38]);
       if(stage===3){
-        // Prime Santa audio inside the user gesture for iOS playback.
-        if(state.audio){
-          try{
-            santa.currentTime=0;santa.volume=0;
-            const prime=santa.play();
-            if(prime&&typeof prime.then==='function') prime.then(()=>{try{santa.pause();santa.currentTime=0;santa.volume=1;}catch{}}).catch(()=>{});
-          }catch{}
-        }
+        // The voice file is preloaded; never play it before the final turn.
         beginFinalRadioHandoff();
       }else setTimeout(()=>arm(stage+1),460);
     });

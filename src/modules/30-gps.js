@@ -1,7 +1,7 @@
   function startGpsWatch(){
     if(state.gpsEnabled===false||gpsWatchId!==null||!navigator.geolocation) return;
     gpsWatchId=navigator.geolocation.watchPosition(pos=>processGps(normalisePosition(pos)),err=>{
-      if(err.code===1){stopGpsWatch();state.gpsEnabled=false;}
+      if(err.code===1){stopGpsWatch();state.gpsEnabled=false;resetInstallationMusicZone();syncMissionMusic();}
       state.gpsCondition=err.code===1?'DENIED':'WAITING';save();updateRadarLive();
     },{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
   }
@@ -13,6 +13,7 @@
   function disableGpsSetting(){
     stopGpsWatch();
     lastGps=null;
+    resetInstallationMusicZone();
     resetGeofenceRuntime();
     state={...state,gpsEnabled:false,gpsCondition:'OFF',gpsAccuracy:null,targetVisible:false,targetInRange:false,distance:null};
     save();render();toast('GPS location off.');
@@ -22,6 +23,7 @@
     state.gpsEnabled=true;state.gpsCondition='WAITING';save();render();
     navigator.geolocation.getCurrentPosition(pos=>{
       clearDemo();
+      resetInstallationMusicZone();
       state={...state,mode:'live',gpsEnabled:true,gpsAccuracy:pos.coords.accuracy,gpsCondition:gpsCondition(pos.coords.accuracy),targetVisible:false,targetInRange:false,distance:null};
       save();render();startGpsWatch();processGps(normalisePosition(pos),true);toast('GPS location on.');
     },err=>{
@@ -37,6 +39,7 @@
     lastGps=fix;
     state.gpsAccuracy=fix.accuracy;state.gpsCondition=gpsCondition(fix.accuracy);
     if(IS_ADMIN){updateAdminGps();return;}
+    updateInstallationMusicZone(fix);
     if(!state.onboarded||state.mode!=='live'){save();return;}
     if(state.missionOpen){save();return;}
     const cp=current();

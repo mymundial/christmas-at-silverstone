@@ -33,7 +33,7 @@
 
   function getNorthernMagicAudio(){
     if(!northernMagicAudio){
-      northernMagicAudio=new Audio('./assets/christmas-magic-02.mp3');
+      northernMagicAudio=createMissionCue('complete');
       northernMagicAudio.preload='auto';
       northernMagicAudio.volume=.88;
     }
@@ -49,6 +49,7 @@
     });
     stopStatic();
     endMissionAudioRadioOverride('northern-transmission');
+    resumeMusicAfterNarrative('northern-transmission');
   }
 
   function primeNorthernFinalAudio(){
@@ -59,6 +60,7 @@
   function showNorthernTransmission(){
     const mc=document.getElementById('missionContent'); if(!mc)return;
     if(state.audio) beginMissionAudioRadioOverride('northern-transmission');
+    pauseMusicForNarrative('northern-transmission');
     mc.innerHTML=`<div class="mission-instrument panel incoming-transmission northern-final-transmission" role="status" aria-label="Incoming SANTA-1 transmission">
       <div class="transmission-wave" aria-hidden="true">${'<b></b>'.repeat(24)}</div>
       <div class="kicker">INCOMING TRANSMISSION</div>
@@ -77,7 +79,7 @@
       if(finished)return;finished=true;
       clearTimeout(fallbackTimer);stopStatic();
       endMissionAudioRadioOverride('northern-transmission');
-      try{santa.onended=null;santa.onerror=null;}catch{}
+      try{santa.pause();santa.onended=null;santa.onerror=null;}catch{}
       const elapsed=performance.now()-opened;
       const wait=Math.max(0,900-elapsed);
       northernLater(showNorthernMissionComplete,wait+220);
@@ -104,12 +106,17 @@
   function showNorthernMissionComplete(){
     const flyby=getNorthernFlybyAudio();
     if(state.audio){
+      pauseMusicForNarrative('northern-flyby');
+      let ended=false,timeout;
+      const finish=()=>{if(ended)return;ended=true;clearTimeout(timeout);flyby.onended=null;flyby.onerror=null;resumeMusicAfterNarrative('northern-flyby');};
       try{
-        flyby.onended=null;flyby.onerror=null;flyby.currentTime=0;flyby.volume=.95;
+        flyby.onended=finish;flyby.onerror=finish;flyby.currentTime=0;flyby.volume=.95;
+        timeout=setTimeout(()=>{try{flyby.pause();}catch{}finish();},30000);
         const play=flyby.play();
-        if(play&&typeof play.catch==='function')play.catch(()=>{});
-      }catch{}
+        if(play&&typeof play.catch==='function')play.catch(finish);
+      }catch{finish();}
     }
+    resumeMusicAfterNarrative('northern-transmission');
     showCompletion('Santa-1 Airborne','Santa-1 is airborne. Recovery complete. The Northern Flight is underway.');
   }
 

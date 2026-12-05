@@ -1,24 +1,11 @@
   function bindDiagnostics(){
     const done=new Set();
     const durations=[1600,1900,1700,1200,1680,2050];
-    const scanAudioPaths=[
-      './assets/mc02-scan-aero.mp3',
-      './assets/mc02-scan-stability.mp3',
-      './assets/mc02-scan-power.mp3',
-      './assets/mc02-scan-control.mp3',
-      './assets/mc02-scan-traction.mp3',
-      './assets/mc02-scan-response.mp3'
-    ];
-    const scanAudio=scanAudioPaths.map(src=>{
-      const audio=new Audio(src);
-      audio.preload='auto';
-      audio.volume=.72;
-      return audio;
-    });
-    const captureAudio=new Audio('./assets/mc02-scan-capture.mp3');
+    const scanAudio=Array.from({length:6},()=>createMissionCue('scan'));
+    const captureAudio=createMissionCue('success');
     captureAudio.preload='auto';
     captureAudio.volume=.82;
-    const submitAudio=new Audio('./assets/mc02-mission-complete.mp3');
+    const submitAudio=createMissionCue('complete');
     submitAudio.preload='auto';
     submitAudio.volume=.82;
     let busy=false;

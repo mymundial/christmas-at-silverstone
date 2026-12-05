@@ -5,8 +5,8 @@
     const lamps=[...document.querySelectorAll('.lando-lamp')];
     const results=[...document.querySelectorAll('[data-lando-result]')];
     const progress=[...document.querySelectorAll('[data-lando-progress]')];
-    const redLightAudio=Array.from({length:5},()=>new Audio('./assets/lando-red-light-beep.wav'));
-    const goAudio=new Audio('./assets/lando-go-beep.wav');
+    const redLightAudio=Array.from({length:5},()=>createMissionCue('red'));
+    const goAudio=createMissionCue('go');
     redLightAudio.forEach(audio=>{audio.preload='auto';audio.volume=.72;});
     goAudio.preload='auto';goAudio.volume=.82;
     let countdownAudioPrimed=false;

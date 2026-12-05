@@ -171,14 +171,14 @@
   function haptic(pattern=30){ try{navigator.vibrate?.(pattern)}catch{} }
   function ensureAudio(){
     if(!state.audio) return null;
-    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
-    if(audioCtx.state==='suspended') audioCtx.resume();
+    if(!audioCtx){const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return null;audioCtx=new AudioContextClass();}
+    if(audioCtx.state==='suspended'||audioCtx.state==='interrupted') audioCtx.resume().catch(()=>{});
     return audioCtx;
   }
   function ping(freq=660,dur=.08,vol=.035){
     const ctx=ensureAudio(); if(!ctx) return;
     const o=ctx.createOscillator(), g=ctx.createGain();
-    o.type='sine';o.frequency.value=freq;g.gain.value=vol*.3;o.connect(g).connect(ctx.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+dur);o.stop(ctx.currentTime+dur);
+    o.type='sine';o.frequency.value=freq;g.gain.value=vol*.3;o.connect(g).connect(ctx.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+dur);o.stop(ctx.currentTime+dur);return ()=>{try{o.stop();}catch{}};
   }
   function startStatic(level=.08){
     stopStatic(); const ctx=ensureAudio(); if(!ctx) return;

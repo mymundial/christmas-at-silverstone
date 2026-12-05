@@ -16,13 +16,9 @@
     let completed=false;
     let finishTimer=0;
     const reactionTimers=[];
-    const payoffAudio=new Audio('./assets/spirit-tank-fully-charged.wav');
+    const payoffAudio=createMissionCue('complete');
     payoffAudio.preload='auto';
     payoffAudio.volume=.72;
-    const bubblesAudio=new Audio('./assets/spirit-depot-bubbles-loop.wav');
-    bubblesAudio.preload='auto';
-    bubblesAudio.loop=true;
-    bubblesAudio.volume=.42;
 
     function playTankPayoff(){
       if(!state.audio)return;
@@ -31,18 +27,6 @@
         const play=payoffAudio.play();
         if(play&&typeof play.catch==='function')play.catch(()=>{});
       }catch{}
-    }
-
-    function startBubbles(){
-      if(!state.audio||completed||!bubblesAudio.paused)return;
-      try{
-        const play=bubblesAudio.play();
-        if(play&&typeof play.catch==='function')play.catch(()=>{});
-      }catch{}
-    }
-
-    function stopBubbles(){
-      try{bubblesAudio.pause();bubblesAudio.currentTime=0;}catch{}
     }
 
     function tankFor(id){return tanks.find(tank=>tank.dataset.spiritTank===id);}
@@ -115,7 +99,6 @@
     function completeSpirit(){
       if(completed)return;
       completed=true;
-      stopBubbles();
       rig.classList.add('is-complete');
       stageNumber.textContent='8';
       buttons.forEach(button=>{button.disabled=false;button.setAttribute('aria-disabled','true');button.classList.remove('is-charging');});
@@ -136,7 +119,7 @@
       const hits=tankHits.get(id)||0;
       if(hits>=tapsPerTank)return;
 
-      startBubbles();
+      ping(640,.06,.025);
       const nextHits=hits+1;
       tankHits.set(id,nextHits);
       renderTank(tank);
@@ -179,7 +162,6 @@
         button.removeEventListener('dblclick',blockTankGesture);
         button.removeEventListener('keydown',onChargeKey);
       });
-      stopBubbles();
       try{payoffAudio.pause();payoffAudio.currentTime=0;}catch{}
     };
   }

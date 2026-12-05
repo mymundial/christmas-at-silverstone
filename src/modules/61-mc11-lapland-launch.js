@@ -1,9 +1,5 @@
-  let laplandMusic=null;
   let laplandVoice=null;
   let laplandExitSfx=null;
-  let laplandVolumeRaf=0;
-  let laplandMusicSource=null;
-  let laplandMusicGain=null;
   let laplandTimers=[];
   let laplandPreserveMusicForHandover=false;
 
@@ -15,15 +11,6 @@
     const id=setTimeout(()=>{laplandTimers=laplandTimers.filter(x=>x!==id);fn();},delay);
     laplandTimers.push(id);
     return id;
-  }
-  function getLaplandMusic(){
-    if(!laplandMusic){
-      laplandMusic=new Audio('./assets/lapland-vegas.mp3');
-      laplandMusic.preload='auto';
-      laplandMusic.loop=true;
-      laplandMusic.volume=.34;
-    }
-    return laplandMusic;
   }
   function getLaplandVoice(){
     if(!laplandVoice){
@@ -50,7 +37,7 @@
   }
   function getLaplandExitSfx(){
     if(!laplandExitSfx){
-      laplandExitSfx=new Audio('./assets/quest-complete.mp3');
+      laplandExitSfx=createMissionCue('complete');
       laplandExitSfx.preload='auto';
       laplandExitSfx.volume=.9;
     }
@@ -69,76 +56,16 @@
       if(p&&typeof p.catch==='function') p.catch(finish);
     }catch{finish();}
   }
-  function ensureLaplandMusicGraph(){
-    if(laplandMusicGain) return laplandMusicGain;
-    const music=getLaplandMusic();
-    const ctx=ensureAudio();
-    if(!ctx) return null;
-    try{
-      laplandMusicSource=ctx.createMediaElementSource(music);
-      laplandMusicGain=ctx.createGain();
-      laplandMusicGain.gain.value=.34;
-      laplandMusicSource.connect(laplandMusicGain).connect(ctx.destination);
-      music.volume=1;
-      return laplandMusicGain;
-    }catch{return null;}
-  }
-  function fadeLaplandMusic(target,duration=350,onDone){
-    if(!laplandMusic){onDone?.();return;}
-    const level=Math.max(0,Math.min(1,target));
-    const gain=laplandMusicGain;
-    if(gain&&audioCtx){
-      const now=audioCtx.currentTime;
-      try{
-        gain.gain.cancelScheduledValues(now);
-        gain.gain.setValueAtTime(gain.gain.value,now);
-        gain.gain.linearRampToValueAtTime(level,now+Math.max(.01,duration/1000));
-      }catch{gain.gain.value=level;}
-      if(onDone) laplandLater(onDone,duration);
-      return;
-    }
-    cancelAnimationFrame(laplandVolumeRaf);
-    const from=laplandMusic.volume;
-    const started=performance.now();
-    const step=now=>{
-      const p=Math.min(1,(now-started)/duration);
-      laplandMusic.volume=from+(level-from)*p;
-      if(p<1) laplandVolumeRaf=requestAnimationFrame(step);
-      else {laplandVolumeRaf=0;onDone?.();}
-    };
-    laplandVolumeRaf=requestAnimationFrame(step);
-  }
-  function startLaplandMusic(){
-    if(!state.audio) return;
-    ensureAudio();
-    beginMissionAudioRadioOverride('lapland');
-    const music=getLaplandMusic();
-    music.loop=true;
-    if(music.ended) music.currentTime=0;
-    const gain=ensureLaplandMusicGraph();
-    if(gain&&audioCtx){
-      music.volume=1;
-      const now=audioCtx.currentTime;
-      gain.gain.cancelScheduledValues(now);
-      gain.gain.setValueAtTime(Math.min(gain.gain.value||.34,.34),now);
-    }else music.volume=Math.min(music.volume||.34,.34);
-    try{
-      const p=music.play();
-      if(p&&typeof p.catch==='function') p.catch(()=>endMissionAudioRadioOverride('lapland'));
-    }catch{endMissionAudioRadioOverride('lapland');}
-  }
+  function startLaplandMusic(){syncMissionMusic(true);}
   function stopLaplandAudio(reset=true,restoreRadio=true){
     clearLaplandTimers();
-    cancelAnimationFrame(laplandVolumeRaf);laplandVolumeRaf=0;
     stopStatic();
     if(laplandVoice){
       laplandVoice.onended=null;laplandVoice.onerror=null;
       try{laplandVoice.pause();if(reset)laplandVoice.currentTime=0;laplandVoice.volume=1;laplandVoice.muted=false;}catch{}
     }
-    if(laplandMusic){
-      try{laplandMusic.pause();if(reset)laplandMusic.currentTime=0;laplandMusic.volume=laplandMusicGain?1:.34;}catch{}
-      if(laplandMusicGain&&audioCtx){try{laplandMusicGain.gain.cancelScheduledValues(audioCtx.currentTime);laplandMusicGain.gain.setValueAtTime(.34,audioCtx.currentTime);}catch{}}
-    }
+    setLaplandPartyMusic(false);
+    resumeMusicAfterNarrative('lapland-engineer');
     if(restoreRadio) endMissionAudioRadioOverride('lapland');
   }
 
@@ -158,6 +85,7 @@
         clearTimeout(introStatic);clearTimeout(voiceDelay);clearTimeout(fallback);clearTimeout(tailTimer);
         stopStatic();
         voice.onended=null;voice.onerror=null;
+        try{voice.pause();}catch{}
         onComplete?.();
       },remaining);
     };
@@ -275,17 +203,12 @@
       panel.classList.remove('is-celebrating','is-party');
       panel.classList.add('is-transmission');
       head?.classList.remove('is-celebrating');
-      // Safari can report a running graph while audible media ignores gain.
-      // Fade when possible, but always pause the element before radio starts.
-      const beginClearance=()=>{
-        if(state.missionOpen!=='lapland'||transmissionStage.hidden)return;
-        if(laplandMusic) laplandMusic.pause();
-        stopTransmission=playLaplandClearance(showParty);
-      };
-      if(laplandMusic&&!laplandMusic.paused&&laplandMusicGain&&audioCtx?.state==='running'){
-        fadeLaplandMusic(0,360);
-        laplandLater(beginClearance,380);
-      }else beginClearance();
+      // Keep the existing transmission priority: actually pause the one music
+      // channel before starting the Chief Engineer, including on iOS.
+      const musicWasPlaying=musicElement&&!musicElement.paused;
+      pauseMusicForNarrative('lapland-engineer');
+      const beginClearance=()=>{if(state.missionOpen==='lapland'&&!transmissionStage.hidden)stopTransmission=playLaplandClearance(showParty);};
+      if(musicWasPlaying)laplandLater(beginClearance,380);else beginClearance();
     };
     const revealParty=()=>{
       if(state.missionOpen!=='lapland') return;
@@ -297,22 +220,8 @@
       panel.classList.add('is-party','is-celebrating');
       head?.classList.add('is-celebrating');
       startDisco();
-      if(state.audio&&laplandMusic){
-        // The clearance has ended (or been explicitly stopped above).
-        // Resume at the saved position, fading up where gain is supported.
-        if(laplandMusicGain&&audioCtx?.state==='running'){
-          const now=audioCtx.currentTime;
-          laplandMusicGain.gain.cancelScheduledValues(now);
-          laplandMusicGain.gain.setValueAtTime(0,now);
-        }else if(!laplandMusicGain){
-          laplandMusic.volume=.9;
-        }else if(audioCtx){
-          laplandMusicGain.gain.cancelScheduledValues(audioCtx.currentTime);
-          laplandMusicGain.gain.setValueAtTime(.9,audioCtx.currentTime);
-        }
-        try{const play=laplandMusic.play();play?.catch(()=>{});}catch{}
-        fadeLaplandMusic(.9,780);
-      }
+      setLaplandPartyMusic(true);
+      resumeMusicAfterNarrative('lapland-engineer');
       ping(1040,.14,.045);
       laplandLater(()=>ping(1320,.18,.045),210);
       haptic([25,28,75]);

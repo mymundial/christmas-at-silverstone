@@ -32,17 +32,8 @@
     let liveItems=new Set();
     let capturedSignatures=[];
     let snowflakeIndex=0;
-    const energyHitAudio=[
-      './assets/power-pulse-energy-hit-1.mp3',
-      './assets/power-pulse-energy-hit-2.mp3',
-      './assets/power-pulse-energy-hit-3.mp3'
-    ].map(src=>{
-      const audio=new Audio(src);
-      audio.preload='auto';
-      audio.volume=.9;
-      return audio;
-    });
-    const energyBoostAudio=new Audio('./assets/power-pulse-energy-boost.wav');
+    const energyHitAudio=Array.from({length:3},()=>createMissionCue('success'));
+    const energyBoostAudio=createMissionCue('complete');
     energyBoostAudio.preload='auto';
     energyBoostAudio.volume=.92;
     let energyHitIndex=0;

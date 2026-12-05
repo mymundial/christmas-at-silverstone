@@ -35,20 +35,20 @@
     const goalWidths=[null,'clamp(240px,78%,300px)','clamp(210px,68%,260px)','clamp(180px,58%,220px)'];
 
     const strikePool=Array.from({length:3},()=>{
-      const a=new Audio('./assets/jingle-puck-strike.mp3');
+      const a=createMissionCue('tap');
       a.preload='auto';
       return a;
     });
     const postPool=Array.from({length:2},()=>{
-      const a=new Audio('./assets/jingle-post-hit.mp3');
+      const a=createMissionCue('error');
       a.preload='auto';
       return a;
     });
-    const goalAudio=new Audio('./assets/jingle-goal.mp3');
+    const goalAudio=createMissionCue('success');
     goalAudio.preload='auto';
-    const buzzerAudio=new Audio('./assets/jingle-buzzer.mp3');
+    const buzzerAudio=createMissionCue('complete');
     buzzerAudio.preload='auto';
-    const countdownAudio=new Audio('./assets/arena-game-countdown.mp3');
+    const countdownAudio=createMissionCue('countdown');
     countdownAudio.preload='auto';
     countdownAudio.volume=.86;
     let strikeIndex=0;

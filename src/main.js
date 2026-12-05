@@ -437,14 +437,14 @@
   function haptic(pattern=30){ try{navigator.vibrate?.(pattern)}catch{} }
   function ensureAudio(){
     if(!state.audio) return null;
-    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
-    if(audioCtx.state==='suspended') audioCtx.resume();
+    if(!audioCtx){const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return null;audioCtx=new AudioContextClass();}
+    if(audioCtx.state==='suspended'||audioCtx.state==='interrupted') audioCtx.resume().catch(()=>{});
     return audioCtx;
   }
   function ping(freq=660,dur=.08,vol=.035){
     const ctx=ensureAudio(); if(!ctx) return;
     const o=ctx.createOscillator(), g=ctx.createGain();
-    o.type='sine';o.frequency.value=freq;g.gain.value=vol*.3;o.connect(g).connect(ctx.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+dur);o.stop(ctx.currentTime+dur);
+    o.type='sine';o.frequency.value=freq;g.gain.value=vol*.3;o.connect(g).connect(ctx.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+dur);o.stop(ctx.currentTime+dur);return ()=>{try{o.stop();}catch{}};
   }
   function startStatic(level=.08){
     stopStatic(); const ctx=ensureAudio(); if(!ctx) return;
@@ -456,6 +456,165 @@
   }
   function setStatic(level){ if(noiseGain && audioCtx) noiseGain.gain.setTargetAtTime(level*.3,audioCtx.currentTime,.05); }
   function stopStatic(){ try{noiseNode?.stop()}catch{} noiseNode=null;noiseGain=null; }
+  // One music channel for the whole guest experience. Add approved tracks here.
+  // These radii never participate in checkpoint detection or mission unlocking.
+  const MUSIC_DEFAULT_RADIUS=120;
+  const MUSIC_TRACKS=Object.freeze({
+    background:{src:'./assets/christmas-game-loop.mp3',volume:.25},
+    comet:{src:'./assets/comet-curve-rhythm.mp3',volume:.66,entryRadius:120,exitRadius:120},
+    lapland:{src:'./assets/lapland-vegas.mp3',volume:.34,entryRadius:120,exitRadius:120}
+  });
+  let musicElement=null,musicGain=null,musicGraphFailed=false;
+  let musicCurrent=null,musicRequested=null,musicSwitchTimer=0,musicVersion=0;
+  let musicPlayPending=false,musicBackgroundTime=0,musicZone=null;
+  let musicCandidate=null,musicCandidateSince=0,musicCandidateHits=0,musicLastFixTimestamp=null;
+  let musicParty=false;
+  const musicNarrativeLocks=new Set();
+
+  function musicHasConsent(){return !IS_ADMIN&&state.audio&&(state.elfPromptSeen||state.elfUnlocked);}
+  function musicTrackVolume(id){return id==='lapland'&&musicParty&&state.missionOpen==='lapland'?.9:MUSIC_TRACKS[id]?.volume??.25;}
+  function musicDesired(){
+    if(!musicHasConsent()||musicNarrativeLocks.size||state.missionOpen==='elf-radio'||state.elfAudioOn)return null;
+    if(state.mode!=='live'||state.gpsEnabled===false)return MUSIC_TRACKS[state.missionOpen]?state.missionOpen:'background';
+    return musicZone&&MUSIC_TRACKS[musicZone]?musicZone:'background';
+  }
+  function updateInstallationMusicZone(fix){
+    if(IS_ADMIN||state.mode!=='live'||state.gpsEnabled===false)return;
+    if(!fix||!Number.isFinite(fix.lat)||!Number.isFinite(fix.lng)||!Number.isFinite(Number(fix.accuracy))||Number(fix.accuracy)>40)return;
+    // A forced reprocessing of the last GPS reading is not a new fix.
+    if(Number.isFinite(fix.timestamp)){if(fix.timestamp===musicLastFixTimestamp)return;musicLastFixTimestamp=fix.timestamp;}
+    let nearest=null,nearestDistance=Infinity,insideCurrent=false;
+    for(const cp of CHECKPOINTS){
+      const track=MUSIC_TRACKS[cp.id];if(!track)continue;
+      const cfg=activeConfig(cp);if(!cfg||cfg.geofence===false)continue;
+      const d=distanceMetres(fix.lat,fix.lng,cfg.lat,cfg.lng);
+      if(cp.id===musicZone&&d<=(track.exitRadius??MUSIC_DEFAULT_RADIUS))insideCurrent=true;
+      if(d<=(track.entryRadius??MUSIC_DEFAULT_RADIUS)&&d<nearestDistance){nearest=cp.id;nearestDistance=d;}
+    }
+    const next=insideCurrent?musicZone:nearest;
+    if(next===musicZone){musicCandidate=null;musicCandidateSince=0;musicCandidateHits=0;return;}
+    const now=Date.now();
+    if(next!==musicCandidate||!musicCandidateSince){musicCandidate=next;musicCandidateSince=now;musicCandidateHits=1;return;}
+    musicCandidateHits++;
+    if(musicCandidateHits>=2&&now-musicCandidateSince>=1200){
+      musicZone=next;musicCandidate=null;musicCandidateSince=0;musicCandidateHits=0;syncMissionMusic();
+    }
+  }
+  function resetInstallationMusicZone(){musicZone=null;musicCandidate=null;musicCandidateSince=0;musicCandidateHits=0;musicLastFixTimestamp=null;}
+  function ensureMusicElement(){
+    if(!musicElement){musicElement=new Audio();musicElement.preload='auto';musicElement.loop=true;}
+    if(!musicGain&&!musicGraphFailed){
+      try{
+        const ctx=ensureAudio();if(ctx){
+          const source=ctx.createMediaElementSource(musicElement);
+          musicGain=ctx.createGain();musicGain.gain.value=0;
+          source.connect(musicGain).connect(ctx.destination);musicElement.volume=1;
+        }
+      }catch(err){musicGraphFailed=true;console.warn('Mission music gain unavailable',err);}
+    }
+    return musicElement;
+  }
+  function setMissionMusicGain(value,seconds=0){
+    if(!musicElement)return;
+    if(musicGain&&audioCtx){
+      const now=audioCtx.currentTime,g=musicGain.gain;
+      let held=false;
+      if(typeof g.cancelAndHoldAtTime==='function'){try{g.cancelAndHoldAtTime(now);held=true;}catch{}}
+      if(!held){const previous=g.value;g.cancelScheduledValues(now);g.setValueAtTime(previous,now);}
+      if(seconds>0)g.linearRampToValueAtTime(value,now+seconds);else g.setValueAtTime(value,now);
+    }else{try{musicElement.volume=value;}catch{}}
+  }
+  function playMissionMusicElement(){
+    if(!musicElement||musicPlayPending||!musicElement.paused||!musicRequested||musicCurrent!==musicRequested)return;
+    const token=musicVersion;
+    try{
+      musicPlayPending=true;
+      const play=musicElement.play();
+      Promise.resolve(play).then(()=>{
+        if(token!==musicVersion)return;
+        musicPlayPending=false;
+        if(musicRequested!==musicCurrent||!musicDesired()){musicElement.pause();return;}
+        setMissionMusicGain(musicTrackVolume(musicCurrent),1);
+      },err=>{if(token===musicVersion){musicPlayPending=false;console.warn('Mission music playback blocked',err);}});
+    }catch(err){musicPlayPending=false;console.warn('Mission music playback blocked',err);}
+  }
+  function switchMissionMusic(id,restart=false){
+    const el=ensureMusicElement();
+    clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicPlayPending=false;
+    if(musicCurrent!==id){
+      if(musicCurrent==='background'&&Number.isFinite(el.currentTime))musicBackgroundTime=el.currentTime;
+      el.pause();setMissionMusicGain(0);musicCurrent=id;el.src=MUSIC_TRACKS[id].src;el.loop=true;
+      const position=id==='background'?musicBackgroundTime:0;
+      try{el.currentTime=position;}catch{}
+    }else if(restart){try{el.currentTime=0;}catch{}}
+    musicRequested=id;
+    if(el.paused){setMissionMusicGain(0);playMissionMusicElement();}
+    else setMissionMusicGain(musicTrackVolume(id),1);
+  }
+  function syncMissionMusic(retry=false,restartComet=false){
+    const id=musicDesired();
+    if(!id){
+      if(musicSwitchTimer||musicRequested!==null||musicElement&&!musicElement.paused){
+        clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicPlayPending=false;musicRequested=null;
+        if(musicElement){musicElement.pause();setMissionMusicGain(0);}
+      }
+      return;
+    }
+    if(retry){try{ensureAudio();}catch{}}
+    if(restartComet&&id==='comet'){switchMissionMusic(id,true);return;}
+    if(musicRequested===id){
+      if(retry&&!musicSwitchTimer)playMissionMusicElement();
+      return;
+    }
+    clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicPlayPending=false;musicRequested=id;
+    if(musicCurrent===id){playMissionMusicElement();setMissionMusicGain(musicTrackVolume(id),1);return;}
+    // One element, sequential fades (1 second out + 1 second in). If no gain
+    // graph is available, switch immediately rather than rely on iOS volume.
+    if(musicElement&&!musicElement.paused&&musicGain&&audioCtx?.state==='running'){
+      setMissionMusicGain(0,1);
+      const token=musicVersion;
+      musicSwitchTimer=setTimeout(()=>{musicSwitchTimer=0;if(token===musicVersion&&musicDesired()===id)switchMissionMusic(id);},1000);
+    }else switchMissionMusic(id);
+  }
+  function pauseMusicForNarrative(owner){musicNarrativeLocks.add(owner);syncMissionMusic();}
+  function resumeMusicAfterNarrative(owner){musicNarrativeLocks.delete(owner);syncMissionMusic();}
+  function setLaplandPartyMusic(on){musicParty=on;if(musicCurrent==='lapland'&&musicRequested==='lapland')setMissionMusicGain(musicTrackVolume('lapland'),.78);}
+  // Retry playback only on a genuine interaction or visibility recovery, never
+  // by briefly playing an unrequested voice clip. This also handles refreshes.
+  document.addEventListener('click',()=>{if(musicHasConsent())syncMissionMusic(true);},true);
+  document.addEventListener('pointerup',()=>{if(musicHasConsent())syncMissionMusic(true);},true);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&musicHasConsent())syncMissionMusic(true);});
+
+  // All bespoke gameplay cues now use the existing Circuit Link sine-tone
+  // generator. This lightweight cue retains cancellation and ended callbacks
+  // used by the existing gameplay code without loading any old sound file.
+  const MISSION_BEEP_PATTERNS=Object.freeze({
+    tap:[[0,640,.06,.025]],scan:[[0,560,.08,.025]],
+    success:[[0,720,.08,.03]],error:[[0,280,.09,.025]],
+    complete:[[0,720,.08,.03],[150,880,.14,.05]],
+    red:[[0,560,.08,.035]],go:[[0,880,.14,.05]],
+    countdown:[[0,560,.08,.035],[1000,560,.08,.035],[2000,560,.08,.035],[3000,880,.14,.05]]
+  });
+  function createMissionCue(kind='tap'){
+    let timers=[],stops=[];
+    const cue=new EventTarget();
+    Object.assign(cue,{paused:true,currentTime:0,volume:1,playbackRate:1,preload:'none',onended:null,onerror:null});
+    cue.pause=()=>{timers.forEach(clearTimeout);timers=[];stops.forEach(stop=>{try{stop?.();}catch{}});stops=[];cue.paused=true;};
+    cue.load=()=>{};
+    cue.play=()=>{
+      cue.pause();
+      if(!state.audio)return Promise.resolve();
+      const pattern=MISSION_BEEP_PATTERNS[kind]||MISSION_BEEP_PATTERNS.tap;
+      cue.paused=false;
+      const sound=([,freq,dur,vol])=>{try{const stop=ping(freq,dur,vol);if(stop)stops.push(stop);}catch{}};
+      for(const note of pattern){if(note[0]===0)sound(note);else timers.push(setTimeout(()=>{if(!cue.paused&&state.audio)sound(note);},note[0]));}
+      const end=Math.max(...pattern.map(n=>n[0]+n[2]*1000))+20;
+      timers.push(setTimeout(()=>{cue.paused=true;timers=[];stops=[];cue.dispatchEvent(new Event('ended'));cue.onended?.();},end));
+      return Promise.resolve();
+    };
+    return cue;
+  }
+
 
   function toRad(v){return v*Math.PI/180}
   function toDeg(v){return v*180/Math.PI}
@@ -867,6 +1026,7 @@
     if(cleanupMission){ cleanupMission(); cleanupMission=null; }
     stopStatic();
     stopMc00Scan();
+    syncMissionMusic();
     if(!state.onboarded){
       app.innerHTML=shell(renderLaunch(),false);
       bindGlobal();
@@ -1485,6 +1645,7 @@
       state.elfPromptSeen=true;save();
       if(on){try{ensureAudio();ping(660,.08,.025);}catch{}}
       else stopStatic();
+      syncMissionMusic(true);
       render();
     }));
     document.querySelectorAll('[data-pitcrew-players]').forEach(b=>b.addEventListener('click',()=>{
@@ -1504,6 +1665,7 @@
       resetGeofenceRuntime();
       if(cleanupMission){ try{cleanupMission();}catch{} cleanupMission=null; }
       state={...defaults};
+      resetInstallationMusicZone();
       save();
       render();
     }));
@@ -1533,9 +1695,9 @@
 
   function toggleMissionAudioSetting(){
     const on=!state.audio;
-    state.audio=on;save();render();
+    state.audio=on;save();syncMissionMusic(true);render();
     if(on){ensureAudio();ping(660,.08,.025);toast('Mission Audio on.');}
-    else{stopStatic();toast('Mission Audio off.');}
+    else{stopStatic();if(northernFlybyAudio&&!northernFlybyAudio.paused){try{northernFlybyAudio.pause();northernFlybyAudio.onended?.();}catch{}}toast('Mission Audio off.');}
   }
 
   function openElfTuner(){
@@ -1874,7 +2036,7 @@
 
   function getMc01BloomAudio(){
     if(!mc01BloomAudio){
-      mc01BloomAudio=new Audio('./assets/christmas-magic-01.mp3');
+      mc01BloomAudio=createMissionCue('complete');
       mc01BloomAudio.preload='auto';
       mc01BloomAudio.volume=.92;
     }
@@ -2037,7 +2199,7 @@
   function startGpsWatch(){
     if(state.gpsEnabled===false||gpsWatchId!==null||!navigator.geolocation) return;
     gpsWatchId=navigator.geolocation.watchPosition(pos=>processGps(normalisePosition(pos)),err=>{
-      if(err.code===1){stopGpsWatch();state.gpsEnabled=false;}
+      if(err.code===1){stopGpsWatch();state.gpsEnabled=false;resetInstallationMusicZone();syncMissionMusic();}
       state.gpsCondition=err.code===1?'DENIED':'WAITING';save();updateRadarLive();
     },{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
   }
@@ -2049,6 +2211,7 @@
   function disableGpsSetting(){
     stopGpsWatch();
     lastGps=null;
+    resetInstallationMusicZone();
     resetGeofenceRuntime();
     state={...state,gpsEnabled:false,gpsCondition:'OFF',gpsAccuracy:null,targetVisible:false,targetInRange:false,distance:null};
     save();render();toast('GPS location off.');
@@ -2058,6 +2221,7 @@
     state.gpsEnabled=true;state.gpsCondition='WAITING';save();render();
     navigator.geolocation.getCurrentPosition(pos=>{
       clearDemo();
+      resetInstallationMusicZone();
       state={...state,mode:'live',gpsEnabled:true,gpsAccuracy:pos.coords.accuracy,gpsCondition:gpsCondition(pos.coords.accuracy),targetVisible:false,targetInRange:false,distance:null};
       save();render();startGpsWatch();processGps(normalisePosition(pos),true);toast('GPS location on.');
     },err=>{
@@ -2073,6 +2237,7 @@
     lastGps=fix;
     state.gpsAccuracy=fix.accuracy;state.gpsCondition=gpsCondition(fix.accuracy);
     if(IS_ADMIN){updateAdminGps();return;}
+    updateInstallationMusicZone(fix);
     if(!state.onboarded||state.mode!=='live'){save();return;}
     if(state.missionOpen){save();return;}
     const cp=current();
@@ -2691,24 +2856,11 @@
   function bindDiagnostics(){
     const done=new Set();
     const durations=[1600,1900,1700,1200,1680,2050];
-    const scanAudioPaths=[
-      './assets/mc02-scan-aero.mp3',
-      './assets/mc02-scan-stability.mp3',
-      './assets/mc02-scan-power.mp3',
-      './assets/mc02-scan-control.mp3',
-      './assets/mc02-scan-traction.mp3',
-      './assets/mc02-scan-response.mp3'
-    ];
-    const scanAudio=scanAudioPaths.map(src=>{
-      const audio=new Audio(src);
-      audio.preload='auto';
-      audio.volume=.72;
-      return audio;
-    });
-    const captureAudio=new Audio('./assets/mc02-scan-capture.mp3');
+    const scanAudio=Array.from({length:6},()=>createMissionCue('scan'));
+    const captureAudio=createMissionCue('success');
     captureAudio.preload='auto';
     captureAudio.volume=.82;
-    const submitAudio=new Audio('./assets/mc02-mission-complete.mp3');
+    const submitAudio=createMissionCue('complete');
     submitAudio.preload='auto';
     submitAudio.volume=.82;
     let busy=false;
@@ -2856,9 +3008,9 @@
     const progressHead=document.querySelector('.relay-progress-head');
     const progressBars=[...document.querySelectorAll('[data-relay-progress]')];
     const cycles=[1900,1650,1450,1300];
-    const relayFxShort=new Audio('./assets/mc03-relay-success-short.mp3');
-    const relayFxFull=new Audio('./assets/mc03-relay-success-full.mp3');
-    const relayFxMiss=new Audio('./assets/mc03-relay-miss.mp3');
+    const relayFxShort=createMissionCue('success');
+    const relayFxFull=createMissionCue('complete');
+    const relayFxMiss=createMissionCue('error');
     [relayFxShort,relayFxFull,relayFxMiss].forEach(a=>{a.preload='auto';try{a.load();}catch{}});
     function playRelayFx(a,volume=.9){
       if(!state.audio||!a)return;
@@ -3012,11 +3164,14 @@
       // Narrative transmissions take priority over ELF FM. Keep a trace of the
       // station underneath rather than stopping/restarting the live stream.
       if(radioWasOn) stopDuck=rampElementVolume(elfAudioEl,0,420);
+      pauseMusicForNarrative('relay-santa');
       if(state.audio) startStatic(.05);
       let introStatic=null,santaDelay=null,fallback=null,tailTimer=null,finished=false;
       const finish=()=>{
         if(finished)return;finished=true;
         clearTimeout(introStatic);clearTimeout(santaDelay);clearTimeout(fallback);clearTimeout(tailTimer);stopStatic();
+        try{santa.pause();santa.onended=null;santa.onerror=null;}catch{}
+        resumeMusicAfterNarrative('relay-santa');
         if(radioWasOn&&elfAudioEl){elfAudioEl.volume=0;rampElementVolume(elfAudioEl,previousRadioVolume,520);}
         setTimeout(()=>showCompletion('Comms Link Restored','Communications have been established and Mission Control is now connected to Santa-1.'),260);
       };
@@ -3044,6 +3199,7 @@
         if(santaCommsEl){santaCommsEl.onended=null;santaCommsEl.onerror=null;try{santaCommsEl.pause();santaCommsEl.currentTime=0;}catch{}}
         if(radioWasOn&&elfAudioEl)elfAudioEl.volume=previousRadioVolume;
         stopStatic();
+        resumeMusicAfterNarrative('relay-santa');
       };
       cleanupMission=()=>stopSantaTransmission(true);
     }
@@ -3065,14 +3221,7 @@
       // The short tap-confirmation remains; the final sound plays at RADIO.
       playRelayFx(relayFxShort,.9);haptic([20,25,38]);
       if(stage===3){
-        // Prime Santa audio inside the user gesture for iOS playback.
-        if(state.audio){
-          try{
-            santa.currentTime=0;santa.volume=0;
-            const prime=santa.play();
-            if(prime&&typeof prime.then==='function') prime.then(()=>{try{santa.pause();santa.currentTime=0;santa.volume=1;}catch{}}).catch(()=>{});
-          }catch{}
-        }
+        // The voice file is preloaded; never play it before the final turn.
         beginFinalRadioHandoff();
       }else setTimeout(()=>arm(stage+1),460);
     });
@@ -3099,86 +3248,10 @@
     const speedLines=[...document.querySelectorAll('.power-speed-lines i')];
     const topSpeed=214;
     const sustainRequired=1150;
-    const idleAudio=new Audio('./assets/car-engine-loop.wav');
-    idleAudio.preload='auto';
-    idleAudio.loop=true;
-    idleAudio.volume=0;
-    const powerAudio=new Audio('./assets/power-acceleration.mp3');
-    powerAudio.preload='auto';
-    powerAudio.volume=0;
-    const powerWinAudio=new Audio('./assets/power-win.mp3');
-    powerWinAudio.preload='auto';
-    powerWinAudio.volume=.92;
-    const audioFadeMap=new WeakMap();
+    const powerWinAudio=createMissionCue('complete');
     let speed=0,holding=false,sustain=0,last=performance.now(),roadPhase=0,grassPhase=0,streakPhase=0,raf=0,finished=false;
     let thresholdStep=0;
     let runStarted=false, elapsed=0;
-
-    function cancelAudioFade(media){
-      const rafId=audioFadeMap.get(media);
-      if(rafId) cancelAnimationFrame(rafId);
-      audioFadeMap.delete(media);
-    }
-    function fadeAudio(media,target,duration=220,onDone){
-      cancelAudioFade(media);
-      const from=Number.isFinite(media.volume)?media.volume:0;
-      const start=performance.now();
-      const step=now=>{
-        const p=Math.min(1,(now-start)/duration);
-        media.volume=Math.max(0,Math.min(1,from+(target-from)*p));
-        if(p<1) audioFadeMap.set(media,requestAnimationFrame(step));
-        else{ audioFadeMap.delete(media); onDone?.(); }
-      };
-      audioFadeMap.set(media,requestAnimationFrame(step));
-    }
-    function fadePowerAudio(target,duration=220,onDone){
-      fadeAudio(powerAudio,target,duration,onDone);
-    }
-    function startIdleAudio(level=.24){
-      if(!state.audio)return;
-      cancelAudioFade(idleAudio);
-      if(idleAudio.paused){
-        idleAudio.volume=0;
-        try{
-          const play=idleAudio.play();
-          if(play&&typeof play.then==='function') play.then(()=>fadeAudio(idleAudio,level,220)).catch(()=>{});
-          else fadeAudio(idleAudio,level,220);
-        }catch{}
-      }else fadeAudio(idleAudio,level,220);
-    }
-    function pauseIdleAudio(){
-      if(!state.audio||idleAudio.paused)return;
-      cancelAudioFade(idleAudio);
-      fadeAudio(idleAudio,0,200,()=>{try{idleAudio.pause();}catch{}});
-    }
-    function stopIdleAudio(reset=false){
-      cancelAudioFade(idleAudio);
-      try{idleAudio.pause();idleAudio.volume=0;if(reset)idleAudio.currentTime=0;}catch{}
-    }
-    function startPowerAudio(){
-      if(!state.audio)return;
-      cancelAudioFade(powerAudio);
-      // Resume from the exact point reached on the previous acceleration hold.
-      // Do not rewind when the player lifts and presses again.
-      if(powerAudio.paused){
-        powerAudio.volume=0;
-        try{
-          const play=powerAudio.play();
-          if(play&&typeof play.then==='function') play.then(()=>fadePowerAudio(.82,180)).catch(()=>{});
-          else fadePowerAudio(.82,180);
-        }catch{}
-      }else fadePowerAudio(.82,180);
-    }
-    function pausePowerAudio(){
-      if(!state.audio||powerAudio.paused)return;
-      // Fade the engine away, then pause without changing currentTime so the
-      // next acceleration continues naturally from where the sound left off.
-      fadePowerAudio(0,240,()=>{try{powerAudio.pause();}catch{}});
-    }
-    function stopPowerAudio(reset=false){
-      cancelAudioFade(powerAudio);
-      try{powerAudio.pause();powerAudio.volume=0;if(reset)powerAudio.currentTime=0;}catch{}
-    }
 
     function setHolding(next){
       if(finished)return;
@@ -3186,12 +3259,10 @@
       if(next) runStarted = true;
       button.classList.toggle('pressed',holding);
       if(holding){
-        pauseIdleAudio();
-        startPowerAudio();
+        ping(640,.06,.025);
         stateEl.textContent=speed>190?'Maintain maximum velocity':'Building raceway speed…';
       }else{
-        pausePowerAudio();
-        startIdleAudio(speed>1?.24:.2);
+
         stateEl.textContent=speed>1?'Press again to build speed':'Accelerate';
       }
     }
@@ -3275,17 +3346,7 @@
       car.classList.add('captured');
       burst.classList.add('active');
       ping(980,.16,.055);haptic([34,24,65]);
-      if(state.audio){
-        pauseIdleAudio();
-        // Start the 8-bit win sting on the same frame the engine begins fading,
-        // giving the two sounds a short intentional overlap at max power.
-        try{
-          powerWinAudio.currentTime=0;
-          const win=powerWinAudio.play();
-          if(win&&typeof win.catch==='function')win.catch(()=>{});
-        }catch{}
-        if(!powerAudio.paused)fadePowerAudio(0,520,()=>{try{powerAudio.pause();}catch{}});
-      }
+      if(state.audio)powerWinAudio.play();
       cancelAnimationFrame(raf);
       setTimeout(()=>showCompletion('Raceway Run Complete','Santa-1’s propulsion system has been tested and is ready for flight.'),1100);
     }
@@ -3331,8 +3392,6 @@
     button.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setHolding(false);}});
     cleanupMission=()=>{
       cancelAnimationFrame(raf);
-      stopIdleAudio(false);
-      stopPowerAudio(false);
       try{powerWinAudio.pause();powerWinAudio.currentTime=0;}catch{}
     };
     raf=requestAnimationFrame(frame);
@@ -3355,13 +3414,9 @@
     let completed=false;
     let finishTimer=0;
     const reactionTimers=[];
-    const payoffAudio=new Audio('./assets/spirit-tank-fully-charged.wav');
+    const payoffAudio=createMissionCue('complete');
     payoffAudio.preload='auto';
     payoffAudio.volume=.72;
-    const bubblesAudio=new Audio('./assets/spirit-depot-bubbles-loop.wav');
-    bubblesAudio.preload='auto';
-    bubblesAudio.loop=true;
-    bubblesAudio.volume=.42;
 
     function playTankPayoff(){
       if(!state.audio)return;
@@ -3370,18 +3425,6 @@
         const play=payoffAudio.play();
         if(play&&typeof play.catch==='function')play.catch(()=>{});
       }catch{}
-    }
-
-    function startBubbles(){
-      if(!state.audio||completed||!bubblesAudio.paused)return;
-      try{
-        const play=bubblesAudio.play();
-        if(play&&typeof play.catch==='function')play.catch(()=>{});
-      }catch{}
-    }
-
-    function stopBubbles(){
-      try{bubblesAudio.pause();bubblesAudio.currentTime=0;}catch{}
     }
 
     function tankFor(id){return tanks.find(tank=>tank.dataset.spiritTank===id);}
@@ -3454,7 +3497,6 @@
     function completeSpirit(){
       if(completed)return;
       completed=true;
-      stopBubbles();
       rig.classList.add('is-complete');
       stageNumber.textContent='8';
       buttons.forEach(button=>{button.disabled=false;button.setAttribute('aria-disabled','true');button.classList.remove('is-charging');});
@@ -3475,7 +3517,7 @@
       const hits=tankHits.get(id)||0;
       if(hits>=tapsPerTank)return;
 
-      startBubbles();
+      ping(640,.06,.025);
       const nextHits=hits+1;
       tankHits.set(id,nextHits);
       renderTank(tank);
@@ -3518,7 +3560,6 @@
         button.removeEventListener('dblclick',blockTankGesture);
         button.removeEventListener('keydown',onChargeKey);
       });
-      stopBubbles();
       try{payoffAudio.pause();payoffAudio.currentTime=0;}catch{}
     };
   }
@@ -3556,17 +3597,8 @@
     let liveItems=new Set();
     let capturedSignatures=[];
     let snowflakeIndex=0;
-    const energyHitAudio=[
-      './assets/power-pulse-energy-hit-1.mp3',
-      './assets/power-pulse-energy-hit-2.mp3',
-      './assets/power-pulse-energy-hit-3.mp3'
-    ].map(src=>{
-      const audio=new Audio(src);
-      audio.preload='auto';
-      audio.volume=.9;
-      return audio;
-    });
-    const energyBoostAudio=new Audio('./assets/power-pulse-energy-boost.wav');
+    const energyHitAudio=Array.from({length:3},()=>createMissionCue('success'));
+    const energyBoostAudio=createMissionCue('complete');
     energyBoostAudio.preload='auto';
     energyBoostAudio.volume=.92;
     let energyHitIndex=0;
@@ -3962,7 +3994,6 @@
     let lastBeat=-1;
     let lastLane='';
     let notes=[];
-    let music=null;
     let completionSfx=null;
     // Capture whether ELF FM was genuinely playing before Comet Curve took
     // audio priority. Used as a second restore path after mission teardown.
@@ -3981,39 +4012,13 @@
       lastLane=lane;
       return lane;
     }
-    function startMusic(){
-      if(!state.audio) return;
-      beginMissionAudioRadioOverride('comet');
-      try{
-        music=new Audio('./assets/comet-curve-rhythm.mp3');
-        music.preload='auto';
-        music.volume=.66;
-        music.loop=true;
-        music.currentTime=0;
-        const play=music.play();
-        if(play&&typeof play.catch==='function') play.catch(()=>endMissionAudioRadioOverride('comet'));
-      }catch{music=null;endMissionAudioRadioOverride('comet');}
-    }
-    function ensureMusic(){
-      if(!state.audio||!music||!music.paused) return;
-      music.play().catch(()=>{});
-    }
-    function stopMusic(){
-      if(!music) return;
-      try{
-        music.loop=false;
-        music.volume=0;
-        music.pause();
-        music.currentTime=0;
-        music.removeAttribute('src');
-        music.load();
-      }catch{}
-      music=null;
-    }
+    function startMusic(){syncMissionMusic(true,true);}
+    function ensureMusic(){syncMissionMusic(true);}
+    function stopMusic(){/* The location music channel outlives gameplay. */}
     function playCompletionSound(){
       if(!state.audio){endMissionAudioRadioOverride('comet');return;}
       try{
-        completionSfx=new Audio('./assets/comet-curve-complete.mp3');
+        completionSfx=createMissionCue('complete');
         completionSfx.preload='auto';
         completionSfx.volume=.86;
         completionSfx.currentTime=0;
@@ -4264,20 +4269,20 @@
     const goalWidths=[null,'clamp(240px,78%,300px)','clamp(210px,68%,260px)','clamp(180px,58%,220px)'];
 
     const strikePool=Array.from({length:3},()=>{
-      const a=new Audio('./assets/jingle-puck-strike.mp3');
+      const a=createMissionCue('tap');
       a.preload='auto';
       return a;
     });
     const postPool=Array.from({length:2},()=>{
-      const a=new Audio('./assets/jingle-post-hit.mp3');
+      const a=createMissionCue('error');
       a.preload='auto';
       return a;
     });
-    const goalAudio=new Audio('./assets/jingle-goal.mp3');
+    const goalAudio=createMissionCue('success');
     goalAudio.preload='auto';
-    const buzzerAudio=new Audio('./assets/jingle-buzzer.mp3');
+    const buzzerAudio=createMissionCue('complete');
     buzzerAudio.preload='auto';
-    const countdownAudio=new Audio('./assets/arena-game-countdown.mp3');
+    const countdownAudio=createMissionCue('countdown');
     countdownAudio.preload='auto';
     countdownAudio.volume=.86;
     let strikeIndex=0;
@@ -4660,8 +4665,8 @@
     const lamps=[...document.querySelectorAll('.lando-lamp')];
     const results=[...document.querySelectorAll('[data-lando-result]')];
     const progress=[...document.querySelectorAll('[data-lando-progress]')];
-    const redLightAudio=Array.from({length:5},()=>new Audio('./assets/lando-red-light-beep.wav'));
-    const goAudio=new Audio('./assets/lando-go-beep.wav');
+    const redLightAudio=Array.from({length:5},()=>createMissionCue('red'));
+    const goAudio=createMissionCue('go');
     redLightAudio.forEach(audio=>{audio.preload='auto';audio.volume=.72;});
     goAudio.preload='auto';goAudio.volume=.82;
     let countdownAudioPrimed=false;
@@ -4843,24 +4848,19 @@
     window.addEventListener('resize',scheduleAuroraFit);
     scheduleAuroraFit();
 
-    const lockAudio=new Audio('./assets/aurora-ring-lock.wav');
+    const lockAudio=createMissionCue('success');
     lockAudio.preload='auto';
     lockAudio.volume=.78;
     // Supplied incorrect-alignment cue, attenuated in the asset and at playback.
-    const wrongAudio=new Audio('./assets/aurora-wrong.mp3');
+    const wrongAudio=createMissionCue('error');
     wrongAudio.preload='auto';
     wrongAudio.volume=.25;
-    const ambientAudio=new Audio('./assets/aurora-ambient-loop.wav');
-    ambientAudio.preload='auto';
-    ambientAudio.loop=true;
-    ambientAudio.volume=.17;
 
     let activeIndex=0;
     let finished=false;
     let raf=0;
     let lastTs=0;
     let completionTimer=0;
-    let ambientFadeRaf=0;
     const feedbackTimers=[];
 
     const normalise=a=>((a%360)+360)%360;
@@ -4870,34 +4870,6 @@
 
     function renderRing(key){
       ringEls[key].style.setProperty('--aurora-rotation',`${angles[key]}deg`);
-    }
-
-    function startAmbient(){
-      if(!state.audio||finished||!ambientAudio.paused)return;
-      beginMissionAudioRadioOverride('aurora');
-      ambientAudio.volume=.17;
-      try{
-        const play=ambientAudio.play();
-        if(play&&typeof play.catch==='function')play.catch(()=>{});
-      }catch{}
-    }
-
-    function fadeAmbientOut(duration=520){
-      cancelAnimationFrame(ambientFadeRaf);
-      if(ambientAudio.paused)return;
-      const from=ambientAudio.volume;
-      const started=performance.now();
-      const step=now=>{
-        const p=Math.min(1,(now-started)/duration);
-        ambientAudio.volume=Math.max(0,from*(1-p));
-        if(p<1)ambientFadeRaf=requestAnimationFrame(step);
-        else{
-          ambientFadeRaf=0;
-          try{ambientAudio.pause();ambientAudio.currentTime=0;ambientAudio.volume=.17;}catch{}
-          endMissionAudioRadioOverride('aurora');
-        }
-      };
-      ambientFadeRaf=requestAnimationFrame(step);
     }
 
     function playLockAudio(){
@@ -4963,7 +4935,6 @@
       }
       updateProgress();
       stateEl.textContent='Navigation route locked to the North Pole.';
-      fadeAmbientOut();
       ping(1090,.13,.04);
       feedbackTimers.push(setTimeout(()=>ping(1370,.18,.05),260));
       haptic([32,20,68]);
@@ -5059,7 +5030,6 @@
       event?.preventDefault?.();
       const key=activeKey();
       if(!key||finished)return;
-      startAmbient();
       const offset=Math.abs(signed(angles[key]));
       if(offset<=captureWindows[key]) lockRing(key);
       else missCapture(key);
@@ -5069,7 +5039,6 @@
     order.forEach(renderRing);
     updateStage();
     updateReadiness();
-    startAmbient();
     raf=requestAnimationFrame(frame);
 
     cleanupMission=()=>{
@@ -5077,22 +5046,16 @@
       cancelAnimationFrame(dialFitFrame);
       dial.style.removeProperty('width');
       cancelAnimationFrame(raf);
-      cancelAnimationFrame(ambientFadeRaf);
       clearTimeout(completionTimer);
       feedbackTimers.forEach(clearTimeout);
       alignBtn.removeEventListener('click',captureRing);
       try{lockAudio.pause();lockAudio.currentTime=0;}catch{}
       try{wrongAudio.pause();wrongAudio.currentTime=0;}catch{}
-      try{ambientAudio.pause();ambientAudio.currentTime=0;ambientAudio.volume=.17;}catch{}
       endMissionAudioRadioOverride('aurora');
     };
   }
-  let laplandMusic=null;
   let laplandVoice=null;
   let laplandExitSfx=null;
-  let laplandVolumeRaf=0;
-  let laplandMusicSource=null;
-  let laplandMusicGain=null;
   let laplandTimers=[];
   let laplandPreserveMusicForHandover=false;
 
@@ -5104,15 +5067,6 @@
     const id=setTimeout(()=>{laplandTimers=laplandTimers.filter(x=>x!==id);fn();},delay);
     laplandTimers.push(id);
     return id;
-  }
-  function getLaplandMusic(){
-    if(!laplandMusic){
-      laplandMusic=new Audio('./assets/lapland-vegas.mp3');
-      laplandMusic.preload='auto';
-      laplandMusic.loop=true;
-      laplandMusic.volume=.34;
-    }
-    return laplandMusic;
   }
   function getLaplandVoice(){
     if(!laplandVoice){
@@ -5139,7 +5093,7 @@
   }
   function getLaplandExitSfx(){
     if(!laplandExitSfx){
-      laplandExitSfx=new Audio('./assets/quest-complete.mp3');
+      laplandExitSfx=createMissionCue('complete');
       laplandExitSfx.preload='auto';
       laplandExitSfx.volume=.9;
     }
@@ -5158,76 +5112,16 @@
       if(p&&typeof p.catch==='function') p.catch(finish);
     }catch{finish();}
   }
-  function ensureLaplandMusicGraph(){
-    if(laplandMusicGain) return laplandMusicGain;
-    const music=getLaplandMusic();
-    const ctx=ensureAudio();
-    if(!ctx) return null;
-    try{
-      laplandMusicSource=ctx.createMediaElementSource(music);
-      laplandMusicGain=ctx.createGain();
-      laplandMusicGain.gain.value=.34;
-      laplandMusicSource.connect(laplandMusicGain).connect(ctx.destination);
-      music.volume=1;
-      return laplandMusicGain;
-    }catch{return null;}
-  }
-  function fadeLaplandMusic(target,duration=350,onDone){
-    if(!laplandMusic){onDone?.();return;}
-    const level=Math.max(0,Math.min(1,target));
-    const gain=laplandMusicGain;
-    if(gain&&audioCtx){
-      const now=audioCtx.currentTime;
-      try{
-        gain.gain.cancelScheduledValues(now);
-        gain.gain.setValueAtTime(gain.gain.value,now);
-        gain.gain.linearRampToValueAtTime(level,now+Math.max(.01,duration/1000));
-      }catch{gain.gain.value=level;}
-      if(onDone) laplandLater(onDone,duration);
-      return;
-    }
-    cancelAnimationFrame(laplandVolumeRaf);
-    const from=laplandMusic.volume;
-    const started=performance.now();
-    const step=now=>{
-      const p=Math.min(1,(now-started)/duration);
-      laplandMusic.volume=from+(level-from)*p;
-      if(p<1) laplandVolumeRaf=requestAnimationFrame(step);
-      else {laplandVolumeRaf=0;onDone?.();}
-    };
-    laplandVolumeRaf=requestAnimationFrame(step);
-  }
-  function startLaplandMusic(){
-    if(!state.audio) return;
-    ensureAudio();
-    beginMissionAudioRadioOverride('lapland');
-    const music=getLaplandMusic();
-    music.loop=true;
-    if(music.ended) music.currentTime=0;
-    const gain=ensureLaplandMusicGraph();
-    if(gain&&audioCtx){
-      music.volume=1;
-      const now=audioCtx.currentTime;
-      gain.gain.cancelScheduledValues(now);
-      gain.gain.setValueAtTime(Math.min(gain.gain.value||.34,.34),now);
-    }else music.volume=Math.min(music.volume||.34,.34);
-    try{
-      const p=music.play();
-      if(p&&typeof p.catch==='function') p.catch(()=>endMissionAudioRadioOverride('lapland'));
-    }catch{endMissionAudioRadioOverride('lapland');}
-  }
+  function startLaplandMusic(){syncMissionMusic(true);}
   function stopLaplandAudio(reset=true,restoreRadio=true){
     clearLaplandTimers();
-    cancelAnimationFrame(laplandVolumeRaf);laplandVolumeRaf=0;
     stopStatic();
     if(laplandVoice){
       laplandVoice.onended=null;laplandVoice.onerror=null;
       try{laplandVoice.pause();if(reset)laplandVoice.currentTime=0;laplandVoice.volume=1;laplandVoice.muted=false;}catch{}
     }
-    if(laplandMusic){
-      try{laplandMusic.pause();if(reset)laplandMusic.currentTime=0;laplandMusic.volume=laplandMusicGain?1:.34;}catch{}
-      if(laplandMusicGain&&audioCtx){try{laplandMusicGain.gain.cancelScheduledValues(audioCtx.currentTime);laplandMusicGain.gain.setValueAtTime(.34,audioCtx.currentTime);}catch{}}
-    }
+    setLaplandPartyMusic(false);
+    resumeMusicAfterNarrative('lapland-engineer');
     if(restoreRadio) endMissionAudioRadioOverride('lapland');
   }
 
@@ -5247,6 +5141,7 @@
         clearTimeout(introStatic);clearTimeout(voiceDelay);clearTimeout(fallback);clearTimeout(tailTimer);
         stopStatic();
         voice.onended=null;voice.onerror=null;
+        try{voice.pause();}catch{}
         onComplete?.();
       },remaining);
     };
@@ -5364,17 +5259,12 @@
       panel.classList.remove('is-celebrating','is-party');
       panel.classList.add('is-transmission');
       head?.classList.remove('is-celebrating');
-      // Safari can report a running graph while audible media ignores gain.
-      // Fade when possible, but always pause the element before radio starts.
-      const beginClearance=()=>{
-        if(state.missionOpen!=='lapland'||transmissionStage.hidden)return;
-        if(laplandMusic) laplandMusic.pause();
-        stopTransmission=playLaplandClearance(showParty);
-      };
-      if(laplandMusic&&!laplandMusic.paused&&laplandMusicGain&&audioCtx?.state==='running'){
-        fadeLaplandMusic(0,360);
-        laplandLater(beginClearance,380);
-      }else beginClearance();
+      // Keep the existing transmission priority: actually pause the one music
+      // channel before starting the Chief Engineer, including on iOS.
+      const musicWasPlaying=musicElement&&!musicElement.paused;
+      pauseMusicForNarrative('lapland-engineer');
+      const beginClearance=()=>{if(state.missionOpen==='lapland'&&!transmissionStage.hidden)stopTransmission=playLaplandClearance(showParty);};
+      if(musicWasPlaying)laplandLater(beginClearance,380);else beginClearance();
     };
     const revealParty=()=>{
       if(state.missionOpen!=='lapland') return;
@@ -5386,22 +5276,8 @@
       panel.classList.add('is-party','is-celebrating');
       head?.classList.add('is-celebrating');
       startDisco();
-      if(state.audio&&laplandMusic){
-        // The clearance has ended (or been explicitly stopped above).
-        // Resume at the saved position, fading up where gain is supported.
-        if(laplandMusicGain&&audioCtx?.state==='running'){
-          const now=audioCtx.currentTime;
-          laplandMusicGain.gain.cancelScheduledValues(now);
-          laplandMusicGain.gain.setValueAtTime(0,now);
-        }else if(!laplandMusicGain){
-          laplandMusic.volume=.9;
-        }else if(audioCtx){
-          laplandMusicGain.gain.cancelScheduledValues(audioCtx.currentTime);
-          laplandMusicGain.gain.setValueAtTime(.9,audioCtx.currentTime);
-        }
-        try{const play=laplandMusic.play();play?.catch(()=>{});}catch{}
-        fadeLaplandMusic(.9,780);
-      }
+      setLaplandPartyMusic(true);
+      resumeMusicAfterNarrative('lapland-engineer');
       ping(1040,.14,.045);
       laplandLater(()=>ping(1320,.18,.045),210);
       haptic([25,28,75]);
@@ -5499,7 +5375,7 @@
 
   function getNorthernMagicAudio(){
     if(!northernMagicAudio){
-      northernMagicAudio=new Audio('./assets/christmas-magic-02.mp3');
+      northernMagicAudio=createMissionCue('complete');
       northernMagicAudio.preload='auto';
       northernMagicAudio.volume=.88;
     }
@@ -5515,6 +5391,7 @@
     });
     stopStatic();
     endMissionAudioRadioOverride('northern-transmission');
+    resumeMusicAfterNarrative('northern-transmission');
   }
 
   function primeNorthernFinalAudio(){
@@ -5525,6 +5402,7 @@
   function showNorthernTransmission(){
     const mc=document.getElementById('missionContent'); if(!mc)return;
     if(state.audio) beginMissionAudioRadioOverride('northern-transmission');
+    pauseMusicForNarrative('northern-transmission');
     mc.innerHTML=`<div class="mission-instrument panel incoming-transmission northern-final-transmission" role="status" aria-label="Incoming SANTA-1 transmission">
       <div class="transmission-wave" aria-hidden="true">${'<b></b>'.repeat(24)}</div>
       <div class="kicker">INCOMING TRANSMISSION</div>
@@ -5543,7 +5421,7 @@
       if(finished)return;finished=true;
       clearTimeout(fallbackTimer);stopStatic();
       endMissionAudioRadioOverride('northern-transmission');
-      try{santa.onended=null;santa.onerror=null;}catch{}
+      try{santa.pause();santa.onended=null;santa.onerror=null;}catch{}
       const elapsed=performance.now()-opened;
       const wait=Math.max(0,900-elapsed);
       northernLater(showNorthernMissionComplete,wait+220);
@@ -5570,12 +5448,17 @@
   function showNorthernMissionComplete(){
     const flyby=getNorthernFlybyAudio();
     if(state.audio){
+      pauseMusicForNarrative('northern-flyby');
+      let ended=false,timeout;
+      const finish=()=>{if(ended)return;ended=true;clearTimeout(timeout);flyby.onended=null;flyby.onerror=null;resumeMusicAfterNarrative('northern-flyby');};
       try{
-        flyby.onended=null;flyby.onerror=null;flyby.currentTime=0;flyby.volume=.95;
+        flyby.onended=finish;flyby.onerror=finish;flyby.currentTime=0;flyby.volume=.95;
+        timeout=setTimeout(()=>{try{flyby.pause();}catch{}finish();},30000);
         const play=flyby.play();
-        if(play&&typeof play.catch==='function')play.catch(()=>{});
-      }catch{}
+        if(play&&typeof play.catch==='function')play.catch(finish);
+      }catch{finish();}
     }
+    resumeMusicAfterNarrative('northern-transmission');
     showCompletion('Santa-1 Airborne','Santa-1 is airborne. Recovery complete. The Northern Flight is underway.');
   }
 

@@ -146,6 +146,7 @@
     if(cleanupMission){ cleanupMission(); cleanupMission=null; }
     stopStatic();
     stopMc00Scan();
+    syncMissionMusic();
     if(!state.onboarded){
       app.innerHTML=shell(renderLaunch(),false);
       bindGlobal();

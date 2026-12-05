@@ -16,6 +16,7 @@
       state.elfPromptSeen=true;save();
       if(on){try{ensureAudio();ping(660,.08,.025);}catch{}}
       else stopStatic();
+      syncMissionMusic(true);
       render();
     }));
     document.querySelectorAll('[data-pitcrew-players]').forEach(b=>b.addEventListener('click',()=>{
@@ -35,6 +36,7 @@
       resetGeofenceRuntime();
       if(cleanupMission){ try{cleanupMission();}catch{} cleanupMission=null; }
       state={...defaults};
+      resetInstallationMusicZone();
       save();
       render();
     }));
@@ -64,9 +66,9 @@
 
   function toggleMissionAudioSetting(){
     const on=!state.audio;
-    state.audio=on;save();render();
+    state.audio=on;save();syncMissionMusic(true);render();
     if(on){ensureAudio();ping(660,.08,.025);toast('Mission Audio on.');}
-    else{stopStatic();toast('Mission Audio off.');}
+    else{stopStatic();if(northernFlybyAudio&&!northernFlybyAudio.paused){try{northernFlybyAudio.pause();northernFlybyAudio.onended?.();}catch{}}toast('Mission Audio off.');}
   }
 
   function openElfTuner(){
