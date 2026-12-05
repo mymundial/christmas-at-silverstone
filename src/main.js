@@ -460,9 +460,7 @@
   // These radii never participate in checkpoint detection or mission unlocking.
   const MUSIC_DEFAULT_RADIUS=120;
   const MUSIC_TRACKS=Object.freeze({
-    background:{src:'./assets/christmas-game-loop.mp3',volume:.25},
-    comet:{src:'./assets/comet-curve-rhythm.mp3',volume:.66,entryRadius:120,exitRadius:120},
-    lapland:{src:'./assets/lapland-vegas.mp3',volume:.34,entryRadius:120,exitRadius:120}
+    background:{src:'./assets/christmas-game-loop.mp3',volume:.25}
   });
   let musicElement=null,musicGain=null,musicGraphFailed=false;
   let musicCurrent=null,musicRequested=null,musicSwitchTimer=0,musicVersion=0;
@@ -524,7 +522,7 @@
       if(seconds>0)g.linearRampToValueAtTime(value,now+seconds);else g.setValueAtTime(value,now);
     }else{try{musicElement.volume=value;}catch{}}
   }
-  function playMissionMusicElement(){
+  function playMissionMusicElement(fadeSeconds=1){
     if(!musicElement||musicPlayPending||!musicElement.paused||!musicRequested||musicCurrent!==musicRequested)return;
     const token=musicVersion;
     try{
@@ -534,11 +532,11 @@
         if(token!==musicVersion)return;
         musicPlayPending=false;
         if(musicRequested!==musicCurrent||!musicDesired()){musicElement.pause();return;}
-        setMissionMusicGain(musicTrackVolume(musicCurrent),1);
+        setMissionMusicGain(musicTrackVolume(musicCurrent),fadeSeconds);
       },err=>{if(token===musicVersion){musicPlayPending=false;console.warn('Mission music playback blocked',err);}});
     }catch(err){musicPlayPending=false;console.warn('Mission music playback blocked',err);}
   }
-  function switchMissionMusic(id,restart=false){
+  function switchMissionMusic(id,restart=false,fadeSeconds=1){
     const el=ensureMusicElement();
     clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicPlayPending=false;
     if(musicCurrent!==id){
@@ -548,10 +546,10 @@
       try{el.currentTime=position;}catch{}
     }else if(restart){try{el.currentTime=0;}catch{}}
     musicRequested=id;
-    if(el.paused){setMissionMusicGain(0);playMissionMusicElement();}
-    else setMissionMusicGain(musicTrackVolume(id),1);
+    if(el.paused){setMissionMusicGain(fadeSeconds===0?musicTrackVolume(id):0);playMissionMusicElement(fadeSeconds);}
+    else setMissionMusicGain(musicTrackVolume(id),fadeSeconds);
   }
-  function syncMissionMusic(retry=false,restartComet=false){
+  function syncMissionMusic(retry=false,restartComet=false,immediate=false){
     const id=musicDesired();
     if(!id){
       if(musicSwitchTimer||musicRequested!==null||musicElement&&!musicElement.paused){
@@ -561,6 +559,7 @@
       return;
     }
     if(retry){try{ensureAudio();}catch{}}
+    if(immediate){switchMissionMusic(id,false,0);return;}
     if(restartComet&&id==='comet'){switchMissionMusic(id,true);return;}
     if(musicRequested===id){
       if(retry&&!musicSwitchTimer)playMissionMusicElement();
@@ -1645,7 +1644,7 @@
       state.elfPromptSeen=true;save();
       if(on){try{ensureAudio();ping(660,.08,.025);}catch{}}
       else stopStatic();
-      syncMissionMusic(true);
+      syncMissionMusic(true,false,on);
       render();
     }));
     document.querySelectorAll('[data-pitcrew-players]').forEach(b=>b.addEventListener('click',()=>{

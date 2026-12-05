@@ -16,7 +16,7 @@
       state.elfPromptSeen=true;save();
       if(on){try{ensureAudio();ping(660,.08,.025);}catch{}}
       else stopStatic();
-      syncMissionMusic(true);
+      syncMissionMusic(true,false,on);
       render();
     }));
     document.querySelectorAll('[data-pitcrew-players]').forEach(b=>b.addEventListener('click',()=>{
