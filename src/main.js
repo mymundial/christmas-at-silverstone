@@ -459,6 +459,10 @@
   // One music channel for the whole guest experience. Add approved tracks here.
   // These radii never participate in checkpoint detection or mission unlocking.
   const MUSIC_DEFAULT_RADIUS=120;
+  const MUSIC_FADE_SECONDS=.25;
+  const MUSIC_DUCK_FACTOR=.25;
+  const MUSIC_DUCK_SECONDS=.2;
+  const MUSIC_RECOVERY_SECONDS=.5;
   const MUSIC_TRACKS=Object.freeze({
     background:{src:'./assets/christmas-game-loop.mp3',volume:.25},
     entry:{src:'./assets/installation-music-entry.mp3',volume:.25},
@@ -481,8 +485,9 @@
 
   function musicHasConsent(){return !IS_ADMIN&&state.audio&&(state.elfPromptSeen||state.elfUnlocked);}
   function musicTrackVolume(id){return MUSIC_TRACKS[id]?.volume??.25;}
+  function musicTargetVolume(id){return musicTrackVolume(id)*(musicNarrativeLocks.size?MUSIC_DUCK_FACTOR:1);}
   function musicDesired(){
-    if(!musicHasConsent()||musicNarrativeLocks.size||state.missionOpen==='elf-radio'||state.elfAudioOn)return null;
+    if(!musicHasConsent()||state.missionOpen==='elf-radio'||state.elfAudioOn)return null;
     if(state.mode!=='live'||state.gpsEnabled===false)return MUSIC_TRACKS[state.missionOpen]?state.missionOpen:'background';
     return musicZone&&MUSIC_TRACKS[musicZone]?musicZone:'background';
   }
@@ -532,7 +537,7 @@
       if(seconds>0)g.linearRampToValueAtTime(value,now+seconds);else g.setValueAtTime(value,now);
     }else{try{musicElement.volume=value;}catch{}}
   }
-  function playMissionMusicElement(fadeSeconds=1){
+  function playMissionMusicElement(fadeSeconds=MUSIC_FADE_SECONDS){
     if(!musicElement||musicPlayPending||!musicElement.paused||!musicRequested||musicCurrent!==musicRequested)return;
     const token=musicVersion;
     try{
@@ -542,11 +547,11 @@
         if(token!==musicVersion)return;
         musicPlayPending=false;
         if(musicRequested!==musicCurrent||!musicDesired()){musicElement.pause();return;}
-        setMissionMusicGain(musicTrackVolume(musicCurrent),fadeSeconds);
+        setMissionMusicGain(musicTargetVolume(musicCurrent),fadeSeconds);
       },err=>{if(token===musicVersion){musicPlayPending=false;console.warn('Mission music playback blocked',err);}});
     }catch(err){musicPlayPending=false;console.warn('Mission music playback blocked',err);}
   }
-  function switchMissionMusic(id,restart=false,fadeSeconds=1){
+  function switchMissionMusic(id,restart=false,fadeSeconds=MUSIC_FADE_SECONDS){
     const el=ensureMusicElement();
     clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicPlayPending=false;
     if(musicCurrent!==id){
@@ -556,8 +561,8 @@
       try{el.currentTime=position;}catch{}
     }else if(restart){try{el.currentTime=0;}catch{}}
     musicRequested=id;
-    if(el.paused){setMissionMusicGain(fadeSeconds===0?musicTrackVolume(id):0);playMissionMusicElement(fadeSeconds);}
-    else setMissionMusicGain(musicTrackVolume(id),fadeSeconds);
+    if(el.paused){setMissionMusicGain(fadeSeconds===0?musicTargetVolume(id):0);playMissionMusicElement(fadeSeconds);}
+    else setMissionMusicGain(musicTargetVolume(id),fadeSeconds);
   }
   function syncMissionMusic(retry=false,restartComet=false,immediate=false){
     const id=musicDesired();
@@ -576,18 +581,28 @@
       return;
     }
     clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicPlayPending=false;musicRequested=id;
-    if(musicCurrent===id){playMissionMusicElement();setMissionMusicGain(musicTrackVolume(id),1);return;}
-    // One element, sequential fades (1 second out + 1 second in). If no gain
+    if(musicCurrent===id){playMissionMusicElement();setMissionMusicGain(musicTargetVolume(id),MUSIC_FADE_SECONDS);return;}
+    // One element, sequential fades (250ms out + 250ms in). If no gain
     // graph is available, switch immediately rather than rely on iOS volume.
     if(musicElement&&!musicElement.paused&&musicGain&&audioCtx?.state==='running'){
-      setMissionMusicGain(0,1);
+      setMissionMusicGain(0,MUSIC_FADE_SECONDS);
       const token=musicVersion;
-      musicSwitchTimer=setTimeout(()=>{musicSwitchTimer=0;if(token===musicVersion&&musicDesired()===id)switchMissionMusic(id);},1000);
+      musicSwitchTimer=setTimeout(()=>{musicSwitchTimer=0;if(token===musicVersion&&musicDesired()===id)switchMissionMusic(id);},MUSIC_FADE_SECONDS*1000);
     }else switchMissionMusic(id);
   }
-  function pauseMusicForNarrative(owner){musicNarrativeLocks.add(owner);syncMissionMusic();}
-  function resumeMusicAfterNarrative(owner){musicNarrativeLocks.delete(owner);syncMissionMusic();}
-  function setLaplandPartyMusic(on){musicParty=on;if(musicCurrent==='lapland'&&musicRequested==='lapland')setMissionMusicGain(musicTrackVolume('lapland'),.78);}
+  // Keep the music clock running throughout speech; overlapping owners retain ducking.
+  function pauseMusicForNarrative(owner){
+    const wasDucked=musicNarrativeLocks.size>0;
+    musicNarrativeLocks.add(owner);
+    syncMissionMusic();
+    if(!wasDucked&&musicCurrent&&musicRequested===musicCurrent&&!musicSwitchTimer&&musicDesired())setMissionMusicGain(musicTargetVolume(musicCurrent),MUSIC_DUCK_SECONDS);
+  }
+  function resumeMusicAfterNarrative(owner){
+    const removed=musicNarrativeLocks.delete(owner);
+    syncMissionMusic();
+    if(removed&&!musicNarrativeLocks.size&&musicCurrent&&musicRequested===musicCurrent&&!musicSwitchTimer&&musicDesired())setMissionMusicGain(musicTargetVolume(musicCurrent),MUSIC_RECOVERY_SECONDS);
+  }
+  function setLaplandPartyMusic(on){musicParty=on;if(musicCurrent==='lapland'&&musicRequested==='lapland')setMissionMusicGain(musicTargetVolume('lapland'),MUSIC_RECOVERY_SECONDS);}
   // Retry playback only on a genuine interaction or visibility recovery, never
   // by briefly playing an unrequested voice clip. This also handles refreshes.
   document.addEventListener('click',()=>{if(musicHasConsent())syncMissionMusic(true);},true);
@@ -5268,8 +5283,8 @@
       panel.classList.remove('is-celebrating','is-party');
       panel.classList.add('is-transmission');
       head?.classList.remove('is-celebrating');
-      // Keep the existing transmission priority: actually pause the one music
-      // channel before starting the Chief Engineer, including on iOS.
+      // Duck the music channel before starting the Chief Engineer.
+      // Preserve the existing transmission lead-in.
       const musicWasPlaying=musicElement&&!musicElement.paused;
       pauseMusicForNarrative('lapland-engineer');
       const beginClearance=()=>{if(state.missionOpen==='lapland'&&!transmissionStage.hidden)stopTransmission=playLaplandClearance(showParty);};

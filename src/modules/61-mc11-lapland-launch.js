@@ -203,8 +203,8 @@
       panel.classList.remove('is-celebrating','is-party');
       panel.classList.add('is-transmission');
       head?.classList.remove('is-celebrating');
-      // Keep the existing transmission priority: actually pause the one music
-      // channel before starting the Chief Engineer, including on iOS.
+      // Duck the music channel before starting the Chief Engineer.
+      // Preserve the existing transmission lead-in.
       const musicWasPlaying=musicElement&&!musicElement.paused;
       pauseMusicForNarrative('lapland-engineer');
       const beginClearance=()=>{if(state.missionOpen==='lapland'&&!transmissionStage.hidden)stopTransmission=playLaplandClearance(showParty);};
