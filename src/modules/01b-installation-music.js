@@ -78,7 +78,7 @@
     return null;
   }
   let musicCurrent=null,musicRequested=null,musicVersion=0;
-  let musicBackgroundTime=0,musicZone=null;
+  let musicZone=null;
   let musicActive=null,musicIncoming=null;
   const musicDecks=[];
   let musicStatic=null,musicSwitchTimer=0;
@@ -113,7 +113,7 @@
       }
       if(insideCurrent)next=musicZone;
     }else next=routeMusicCandidate(fix,now);
-    if(next===musicZone){musicCandidate=null;musicCandidateSince=0;musicCandidateHits=0;return;}
+    if(next===musicZone){musicCandidate=null;musicCandidateSince=0;musicCandidateHits=0;nextMusicPreload();return;}
     if(next!==musicCandidate||!musicCandidateSince){musicCandidate=next;musicCandidateSince=now;musicCandidateHits=1;return;}
     musicCandidateHits++;
     if(musicCandidateHits>=2&&now-musicCandidateSince>=1200){
@@ -121,11 +121,14 @@
     }
   }
   function resetInstallationMusicZone(){musicZone=null;musicCandidate=null;musicCandidateSince=0;musicCandidateHits=0;musicLastFixTimestamp=null;musicRouteFix=null;musicRoutePending=null;musicRouteFinished=false;}
-  // Two reusable native decks: prepare the next track silently, then switch
-  // at full target gain. Never stop the outgoing deck before play succeeds.
-  function musicDeck(){
-    let deck=musicDecks.find(d=>d!==musicActive&&d!==musicIncoming);
+  // Retain BGM in its own deck and keep at most two installation decks.
+  // Preload only the next relevant soundtrack; never play it until requested.
+  function musicDeck(id){
+    let deck=musicDecks.find(d=>d.id===id&&d!==musicActive&&d!==musicIncoming);
     if(deck)return deck;
+    deck=musicDecks.find(d=>d!==musicActive&&d!==musicIncoming&&d.id!=='background');
+    if(deck)return deck;
+    if(musicDecks.length>=3)return null;
     const el=new Audio();el.preload='auto';el.loop=true;
     deck={el,gain:null,id:null,playing:false};
     try{const ctx=ensureAudio();if(ctx){const source=ctx.createMediaElementSource(el);deck.gain=ctx.createGain();deck.gain.gain.value=0;source.connect(deck.gain).connect(ctx.destination);el.volume=1;}}catch(err){console.warn('Mission music gain unavailable',err);}
@@ -139,55 +142,38 @@
       if(seconds>0)g.linearRampToValueAtTime(value,now+seconds);else g.setValueAtTime(value,now);
     }else{try{deck.el.volume=value;}catch{}}
   }
-  let backgroundTrialBuffer=null,backgroundTrialLoad=null,backgroundTrialSource=null;
-  let backgroundTrialGain=null,backgroundTrialAnalyser=null,backgroundTrialTimer=0;
-  let backgroundTrialFailed=false,backgroundTrialAudible=false,backgroundTrialDeck=null;
-  function setMissionMusicGain(value,seconds=0){
-    deckGain(musicActive,backgroundTrialAudible?0:value,seconds);
-    if(backgroundTrialGain&&audioCtx){const g=backgroundTrialGain.gain,now=audioCtx.currentTime;const prev=g.value;g.cancelScheduledValues(now);g.setValueAtTime(prev,now);const target=backgroundTrialAudible?value:0;if(seconds>0)g.linearRampToValueAtTime(target,now+seconds);else g.setValueAtTime(target,now);}
+  function setMissionMusicGain(value,seconds=0){deckGain(musicActive,value,seconds);}
+  function musicIsPlaying(){return !!musicActive&&!musicActive.el.paused;}
+  function prepareMusicDeck(id){
+    const deck=musicDeck(id);if(!deck)return null;
+    if(deck.id!==id){
+      deckGain(deck,0);deck.el.pause();deck.id=id;deck.playing=false;
+      deck.el.preload='auto';deck.el.loop=true;deck.el.src=MUSIC_TRACKS[id].src;
+      // Assigning src initiates native loading; do not call load() again on reuse.
+    }
+    return deck;
   }
-  function stopBackgroundTrial(restore=false){
-    clearTimeout(backgroundTrialTimer);backgroundTrialTimer=0;
-    const source=backgroundTrialSource,deck=backgroundTrialDeck;
-    backgroundTrialSource=null;backgroundTrialAudible=false;backgroundTrialDeck=null;
-    if(source){source.onended=null;try{source.stop();}catch{}try{source.disconnect();}catch{}}
-    try{backgroundTrialAnalyser?.disconnect();backgroundTrialGain?.disconnect();}catch{}
-    backgroundTrialAnalyser=null;backgroundTrialGain=null;
-    if(restore&&deck===musicActive){deckGain(deck,musicTargetVolume('background'));if(deck.el.paused)deck.el.play().catch(()=>{});}
+  function nextMusicPreload(){
+    if(!musicHasConsent()||musicIncoming)return;
+    if(!musicDecks.some(d=>d.id==='background'))prepareMusicDeck('background');
+    let id=null;
+    if(state.mode==='live'&&state.gpsEnabled!==false&&!localTestEnabled&&musicRouteFix){
+      if(musicRouteFinished)return;
+      const d=musicRouteFix.d;
+      const zone=installationMusicRoute().zones.find(z=>MUSIC_TRACKS[z.id]&&z.id!==musicZone&&z.start>d);
+      id=zone?.id;
+    }else{
+      let i=normaliseRouteIndex(state.routeIndex);
+      if(state.missionOpen===CHECKPOINTS[i]?.id)i=nextRouteIndex(i);
+      for(;i<CHECKPOINTS.length;i=nextRouteIndex(i)){
+        const cp=CHECKPOINTS[i];
+        if(MUSIC_TRACKS[cp.id]&&cp.id!==musicCurrent){id=cp.id;break;}
+      }
+    }
+    if(!id||id===musicCurrent||id===musicRequested)return;
+    // The retained background deck is never repurposed for preloading.
+    if(!musicDecks.some(d=>d.id===id))prepareMusicDeck(id);
   }
-  function fallbackBackgroundTrial(){backgroundTrialFailed=true;stopBackgroundTrial(true);}
-  function prepareBackgroundTrial(){
-    // Native BGM throughout onboarding; keep it running as a silent safety
-    // source after a verified buffer handover, rather than pausing it.
-    const deck=musicActive,ctx=audioCtx;
-    if(!state.pitCrewConfirmed||backgroundTrialFailed||backgroundTrialSource||!deck?.gain||!ctx||ctx.state!=='running'||musicCurrent!=='background'||musicRequested!=='background'||musicDesired()!=='background'||deck.el.paused)return;
-    const token=musicVersion;
-    if(!backgroundTrialLoad){backgroundTrialLoad=backgroundTrialBuffer?Promise.resolve(backgroundTrialBuffer):fetch(MUSIC_TRACKS.background.src).then(r=>{if(!r.ok)throw Error('Background audio fetch failed');return r.arrayBuffer();}).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{if(!buffer||!(buffer.duration>0))throw Error('Empty background audio');return backgroundTrialBuffer=buffer;});backgroundTrialLoad.catch(()=>{backgroundTrialFailed=true;});}
-    backgroundTrialLoad.then(buffer=>{
-      if(backgroundTrialFailed||backgroundTrialSource||token!==musicVersion||deck!==musicActive||ctx!==audioCtx||ctx.state!=='running'||musicDesired()!=='background'||deck.el.paused)return;
-      try{
-        const source=ctx.createBufferSource(),analyser=ctx.createAnalyser(),gain=ctx.createGain();
-        source.buffer=buffer;source.loop=true;source.loopStart=0;source.loopEnd=buffer.duration;gain.gain.value=0;analyser.fftSize=1024;
-        source.connect(analyser).connect(gain).connect(ctx.destination);
-        backgroundTrialSource=source;backgroundTrialGain=gain;backgroundTrialAnalyser=analyser;backgroundTrialDeck=deck;
-        source.onended=()=>{if(backgroundTrialSource===source)fallbackBackgroundTrial();};
-        source.start(0,Math.max(0,deck.el.currentTime||0)%buffer.duration);
-        const samples=new Float32Array(analyser.fftSize),started=ctx.currentTime;let hits=0,lastSignal=performance.now();
-        function verify(){
-          if(backgroundTrialSource!==source)return;
-          if(deck!==musicActive||musicCurrent!=='background'){stopBackgroundTrial();return;}
-          if(ctx.state!=='running'){fallbackBackgroundTrial();return;}
-          analyser.getFloatTimeDomainData(samples);let peak=0;for(const x of samples)peak=Math.max(peak,Math.abs(x));
-          if(peak>.001){hits++;lastSignal=performance.now();}
-          if(!backgroundTrialAudible&&hits>=3&&ctx.currentTime-started>=.15){backgroundTrialAudible=true;setMissionMusicGain(musicTargetVolume('background'));}
-          if(performance.now()-lastSignal>1500){fallbackBackgroundTrial();return;}
-          backgroundTrialTimer=setTimeout(verify,80);
-        }
-        backgroundTrialTimer=setTimeout(verify,80);
-      }catch(err){fallbackBackgroundTrial();console.warn('Background loop trial unavailable',err);}
-    }).catch(()=>{});
-  }
-  function musicIsPlaying(){return !!musicActive&&(!musicActive.el.paused||backgroundTrialAudible);}
   function stopMusicStatic(){const n=musicStatic;musicStatic=null;if(n){try{n.stop();}catch{}try{n.disconnect();}catch{}}}
   function playMusicStatic(){
     // Same bandpass noise recipe and level as the incoming transmission cue,
@@ -199,9 +185,12 @@
   }
   function cancelMusicIncoming(){clearTimeout(musicSwitchTimer);musicSwitchTimer=0;stopMusicStatic();if(musicIncoming){deckGain(musicIncoming,0);musicIncoming.el.pause();musicIncoming=null;}}
   function switchMissionMusic(id){
-    cancelMusicIncoming();const token=++musicVersion,deck=musicDeck();musicIncoming=deck;deck.id=id;deck.playing=false;
-    deckGain(deck,0);deck.el.src=MUSIC_TRACKS[id].src;deck.el.loop=true;
-    try{deck.el.currentTime=id==='background'?musicBackgroundTime:0;}catch{}
+    cancelMusicIncoming();const token=++musicVersion,deck=prepareMusicDeck(id);if(!deck)return;
+    musicIncoming=deck;deck.playing=false;
+    deckGain(deck,0);
+    // BGM retains its paused position and buffered data. Installation replay
+    // starts from zero, but never reloads an already prepared file.
+    if(id!=='background'&&deck.el.currentTime>0){try{deck.el.currentTime=0;}catch{}}
     // First playback is initiated in the ENABLE AUDIO user gesture, at full gain.
     deck.el.muted=false;
     if(!musicActive)deckGain(deck,musicTargetVolume(id));
@@ -210,9 +199,9 @@
     const commit=()=>{
       if(token!==musicVersion||musicIncoming!==deck||musicDesired()!==id)return;
       musicSwitchTimer=0;const previous=musicActive;
-      if(previous){if(musicCurrent==='background')musicBackgroundTime=previous.el.currentTime||0;stopBackgroundTrial();deckGain(previous,0);previous.el.pause();}
+      if(previous){deckGain(previous,0);previous.el.pause();previous.playing=false;}
       musicActive=deck;musicIncoming=null;musicCurrent=id;deck.playing=true;setMissionMusicGain(musicTargetVolume(id));deck.el.muted=false;
-      if(id==='background')prepareBackgroundTrial();
+      nextMusicPreload();
     };
     try{Promise.resolve(deck.el.play()).then(()=>{
       if(token!==musicVersion||musicIncoming!==deck||musicDesired()!==id)return;
@@ -221,13 +210,13 @@
   }
   function syncMissionMusic(retry=false,restartComet=false,immediate=false){
     const id=musicDesired();
-    if(!id){musicVersion++;cancelMusicIncoming();stopBackgroundTrial();if(musicActive){deckGain(musicActive,0);musicActive.el.pause();}musicActive=null;musicCurrent=null;musicRequested=null;return;}
+    if(!id){musicVersion++;cancelMusicIncoming();if(musicActive){deckGain(musicActive,0);musicActive.el.pause();}musicActive=null;musicCurrent=null;musicRequested=null;return;}
     if(retry){try{ensureAudio();}catch{}}
     if(musicRequested!==id){musicRequested=id;musicVersion++;cancelMusicIncoming();}
     if(musicActive&&musicCurrent===id){
       if(musicIncoming){musicVersion++;cancelMusicIncoming();}
       if(musicActive.el.paused&&retry)musicActive.el.play().catch(()=>{});
-      if(id==='background')prepareBackgroundTrial();return;
+      nextMusicPreload();return;
     }
     if(!musicIncoming)switchMissionMusic(id);
   }
