@@ -131,8 +131,19 @@
     if(musicDecks.length>=3)return null;
     const el=new Audio();el.preload='auto';el.loop=true;
     deck={el,gain:null,id:null,playing:false};
-    try{const ctx=ensureAudio();if(ctx){const source=ctx.createMediaElementSource(el);deck.gain=ctx.createGain();deck.gain.gain.value=0;source.connect(deck.gain).connect(ctx.destination);el.volume=1;}}catch(err){console.warn('Mission music gain unavailable',err);}
+    if(musicHasConsent())connectMusicDeck(deck);
     musicDecks.push(deck);return deck;
+  }
+  // Preparing an audio URL before consent must not initialise Web Audio.
+  // Connect the retained element on the actual playback gesture instead.
+  function connectMusicDeck(deck){
+    if(!deck||deck.gain||!musicHasConsent())return;
+    try{const ctx=ensureAudio();if(ctx){const source=ctx.createMediaElementSource(deck.el);deck.gain=ctx.createGain();deck.gain.gain.value=0;source.connect(deck.gain).connect(ctx.destination);deck.el.volume=1;}}catch(err){console.warn('Mission music gain unavailable',err);}
+  }
+  function warmBackgroundMusic(){
+    if(IS_ADMIN||(!state.audio&&(state.elfPromptSeen||state.elfUnlocked)))return null;
+    const retained=musicDecks.find(d=>d.id==='background');
+    return (retained||prepareMusicDeck('background'))?.el||null;
   }
   function deckGain(deck,value,seconds=0){
     if(!deck)return;
@@ -187,6 +198,7 @@
   function switchMissionMusic(id){
     cancelMusicIncoming();const token=++musicVersion,deck=prepareMusicDeck(id);if(!deck)return;
     musicIncoming=deck;deck.playing=false;
+    connectMusicDeck(deck);
     deckGain(deck,0);
     // BGM retains its paused position and buffered data. Installation replay
     // starts from zero, but never reloads an already prepared file.

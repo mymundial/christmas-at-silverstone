@@ -80,7 +80,7 @@
     "./assets/video-play-white.svg",
     "./assets/video-play.svg",
   ];
-  function warmMissionImages(){
+  function warmMissionImages(backgroundAudio){
     const queue=missionImagePreloads.map(src=>({src,attempt:0}));
     const pending=new Set();
     const recent=[]; // Bound retained Image objects; decoded images can be large on mobile.
@@ -121,15 +121,30 @@
         img.src=job.src;
       }
     }
-    schedule();
+    // Give BGM initial buffering a head start, without waiting indefinitely
+    // on mobile browsers that ignore audio preload before interaction.
+    if(backgroundAudio&&backgroundAudio.readyState<3){
+      let released=false;
+      const release=()=>{
+        if(released)return;
+        released=true;clearTimeout(deadline);
+        backgroundAudio.removeEventListener('canplay',release);
+        backgroundAudio.removeEventListener('error',release);
+        schedule();
+      };
+      const deadline=setTimeout(release,1500);
+      backgroundAudio.addEventListener('canplay',release);
+      backgroundAudio.addEventListener('error',release);
+    }else schedule();
   }
 
   if(IS_ADMIN){renderAdmin();}
   else {
+    const backgroundAudio=warmBackgroundMusic();
     if(state.onboarded) ensureOpeningMessage();
     if(!resumeLocationOnboardingRetry())render();
     if(state.onboarded&&state.mode==='live'&&state.gpsEnabled!==false) startGpsWatch();
     if(state.onboarded&&state.mode==='demo'){clearDemo();makeNoGpsCheckpointReady();render();}
-    warmMissionImages();
+    warmMissionImages(backgroundAudio);
   }
 })();
