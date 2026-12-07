@@ -205,7 +205,7 @@
       head?.classList.remove('is-celebrating');
       // Duck the music channel before starting the Chief Engineer.
       // Preserve the existing transmission lead-in.
-      const musicWasPlaying=musicElement&&!musicElement.paused;
+      const musicWasPlaying=musicIsPlaying();
       pauseMusicForNarrative('lapland-engineer');
       const beginClearance=()=>{if(state.missionOpen==='lapland'&&!transmissionStage.hidden)stopTransmission=playLaplandClearance(showParty);};
       if(musicWasPlaying)laplandLater(beginClearance,380);else beginClearance();
