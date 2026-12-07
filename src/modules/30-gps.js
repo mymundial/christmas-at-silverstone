@@ -34,14 +34,43 @@
     const gpsOn=state.mode==='live'&&state.gpsEnabled!==false;
     if(gpsOn) disableGpsSetting(); else enableGpsSetting();
   }
-  function processGps(fix,force=false){
+  // Accumulate the next target's GPS evidence while the current activation
+  // is still open. Transfer it when normal route progression hands off.
+  function trackUpcomingActivation(cp,nextCfg,fix,now,reliable){
+    if(!nextCfg||nextCfg.geofence===false)return;
+    if(!state.missionOpen&&upcomingActivationEvidence?.from!==cp.id)return;
+    if(upcomingActivationEvidence?.from!==cp.id||upcomingActivationEvidence?.id!==nextCfg.id){
+      upcomingActivationEvidence={from:cp.id,id:nextCfg.id,hits:0,since:null,confirmed:false};
+    }
+    const evidence=upcomingActivationEvidence;
+    if(evidence.confirmed)return;
+    const distance=distanceMetres(fix.lat,fix.lng,nextCfg.lat,nextCfg.lng);
+    if(reliable&&distance<=nextCfg.activationRadius){
+      if(evidence.since===null)evidence.since=now;
+      evidence.hits++;
+      evidence.confirmed=evidence.hits>=ACTIVATION_HITS_REQUIRED&&now-evidence.since>=ACTIVATION_DWELL_MS;
+    }else{evidence.hits=0;evidence.since=null;}
+  }
+  function restoreUpcomingActivationEvidence(evidence){
+    if(state.mode!=='live'||state.gpsEnabled===false||!evidence||current()?.id!==evidence.id)return;
+    activationHits=evidence.hits;activationSince=evidence.since;
+    if(evidence.confirmed){
+      inRangeLatched=true;state.targetVisible=true;state.targetInRange=true;
+      unlockMission(evidence.id);
+    }
+  }
+  function recheckCurrentGps(){
+    if(state.mode==='live'&&state.gpsEnabled!==false&&lastGps)processGps(lastGps,true,true);
+  }
+  function processGps(fix,force=false,recheckOnly=false){
     if(!fix||!Number.isFinite(fix.lat)||!Number.isFinite(fix.lng)) return;
     lastGps=fix;
     state.gpsAccuracy=fix.accuracy;state.gpsCondition=gpsCondition(fix.accuracy);
     if(IS_ADMIN){updateAdminGps();return;}
-    updateInstallationMusicZone(fix);
-    if(!state.onboarded||state.mode!=='live'){save();return;}
-    if(state.missionOpen){save();return;}
+    if(!recheckOnly)updateInstallationMusicZone(fix);
+    if(!state.onboarded||state.mode!=='live'||state.gpsEnabled===false){save();return;}
+    // Track checkpoints throughout gameplay and completion/changeover screens.
+    // updateRadarLive already avoids touching the open mission DOM.
     const cp=current();
     if(!cp){state.targetVisible=false;state.targetInRange=false;state.distance=null;save();updateRadarLive();return;}
     const cfg=activeConfig(cp);
@@ -57,6 +86,17 @@
     const nextCp=nextRouteCheckpoint(state.routeIndex);
     const nextCfg=activeConfig(nextCp);
     const nextDistance=nextCfg&&nextCfg.geofence!==false?distanceMetres(fix.lat,fix.lng,nextCfg.lat,nextCfg.lng):Infinity;
+
+    if(recheckOnly){
+      // A navigation refresh is not another qualifying GPS observation. Keep
+      // the confirmed latch, but never advance hit counters or dwell timers.
+      const ready=state.available.includes(cp.id);
+      state.targetInRange=inRangeLatched||(ready&&cp.type==='activation');
+      state.targetVisible=state.targetInRange||detectable||(cp.type!=='activation'&&state.completed.includes('entry'));
+      if(state.targetInRange&&cp.type!=='activation')inRangeLatched=true;
+      save();updateRadarLive();return;
+    }
+    trackUpcomingActivation(cp,nextCfg,fix,now,reliable);
 
     // Passing because the following checkpoint is nearby is intentionally much
     // stricter than ordinary detection. This avoids overlapping detection zones
@@ -93,7 +133,7 @@
       if(activationConfirmed||nextPassConfirmed) unlockMission(cp.id);
       const ready=state.available.includes(cp.id);
       state.targetVisible=detectable||ready;state.targetInRange=ready;
-      if(ready&&!wasAvailable){ping(700,.08,.04);haptic(30);}
+      if(ready&&!wasAvailable&&!state.missionOpen){ping(700,.08,.04);haptic(30);}
       save();updateRadarLive();
       return;
     }
@@ -111,11 +151,12 @@
       if(state.available.includes(cp.id)&&passReliable&&d>exitRadius){
         state.targetInRange=false;
         if(!outsideSince) outsideSince=now;
-        if(now-outsideSince>=PASS_DWELL_MS){passCurrentCheckpoint('left unlocked activation');if(lastGps)setTimeout(()=>processGps(lastGps,true),25);return;}
+        if(now-outsideSince>=PASS_DWELL_MS){passCurrentCheckpoint('left unlocked activation');recheckCurrentGps();return;}
       } else {
         outsideSince=null;
         if(registerActivationFix()){
-          inRangeLatched=true;state.targetVisible=true;state.targetInRange=true;unlockMission(cp.id);ping(700,.08,.04);haptic(30);
+          inRangeLatched=true;state.targetVisible=true;state.targetInRange=true;unlockMission(cp.id);
+          if(!state.missionOpen){ping(700,.08,.04);haptic(30);}
         }
       }
     } else {
@@ -125,13 +166,13 @@
       // dwell period before the route moves on.
       if(passReliable&&d>exitRadius){
         if(!outsideSince) outsideSince=now;
-        if(now-outsideSince>=PASS_DWELL_MS){passCurrentCheckpoint('exit radius');if(lastGps)setTimeout(()=>processGps(lastGps,true),25);return;}
+        if(now-outsideSince>=PASS_DWELL_MS){passCurrentCheckpoint('exit radius');recheckCurrentGps();return;}
       } else outsideSince=null;
     }
 
     if(nextPassConfirmed&&!state.targetInRange){
       passCurrentCheckpoint('next checkpoint confirmed');
-      if(lastGps)setTimeout(()=>processGps(lastGps,true),25);
+      recheckCurrentGps();
       return;
     }
     save();updateRadarLive();

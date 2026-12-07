@@ -61,7 +61,7 @@
       row.addEventListener('click',open);
       row.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});
     });
-    document.querySelectorAll('[data-exit-mission]').forEach(b=>b.addEventListener('click',()=>{if(state.missionOpen==='entry') stopMc01Activation();if(state.missionOpen==='lapland') stopLaplandAudio();const nav=state.missionReturnNav||'radar';set({missionOpen:null,nav});if(nav==='radar'&&lastGps)processGps(lastGps,true);}));
+    document.querySelectorAll('[data-exit-mission]').forEach(b=>b.addEventListener('click',()=>{if(state.missionOpen==='entry') stopMc01Activation();if(state.missionOpen==='lapland') stopLaplandAudio();const nav=state.missionReturnNav||'radar';set({missionOpen:null,nav});if(nav==='radar')recheckCurrentGps();}));
   }
 
   function toggleMissionAudioSetting(){
@@ -183,26 +183,36 @@
     const available=state.available.filter(x=>x!==id);
     let routeIndex=normaliseRouteIndex(state.routeIndex);
     if(idx===routeIndex) routeIndex=nextRouteIndex(routeIndex);
+    routeIndex=normaliseProgressRouteIndex(routeIndex,done);
     const returnNav=state.missionReturnNav||'radar';
-    resetGeofenceRuntime();
-    state={...state,completed:done,available,missionOpen:null,missionPlayerTurn:1,missionPlayerTurnId:null,routeIndex,targetVisible:false,targetInRange:false,distance:null,lastMessage:'SEARCHING FOR NEXT RECOVERY SIGNAL',nav:returnNav};
+    // Live GPS may already have moved the route on while this mission was open.
+    // Never erase the next target's accumulated fixes or confirmed START state.
+    const preserveTarget=state.mode==='live'&&routeIndex===state.routeIndex;
+    const nextEvidence=upcomingActivationEvidence;
+    if(!preserveTarget) resetGeofenceRuntime();
+    state={...state,completed:done,available,missionOpen:null,missionPlayerTurn:1,missionPlayerTurnId:null,routeIndex,nav:returnNav,
+      ...(!preserveTarget?{targetVisible:false,targetInRange:false,distance:null,lastMessage:'SEARCHING FOR NEXT RECOVERY SIGNAL'}:{})};
     if(state.mode==='demo'){
       clearDemo();
       makeNoGpsCheckpointReady();
+    }else if(!preserveTarget){
+      primeCurrentCircuitTarget();
+      restoreUpcomingActivationEvidence(nextEvidence);
     }
-    // GPS journeys continue to track location; No GPS has the next pit stop ready instantly.
-    if(state.mode!=='demo') primeCurrentCircuitTarget();
+    // Reassess before rendering; cached fixes cannot count as fresh GPS evidence.
+    recheckCurrentGps();
     save();checkpointCompletionMessage(id);render();
-    if(state.mode==='live'&&lastGps) setTimeout(()=>processGps(lastGps,true),50);
   }
   function unlockMission(id){
     if(!id||state.completed.includes(id)||state.available.includes(id)) return;
     state.available=[...state.available,id];save();
   }
-  function resetGeofenceRuntime(){activationHits=0;activationSince=null;outsideSince=null;nextPassSince=null;inRangeLatched=false;}
+  let upcomingActivationEvidence=null;
+  function resetGeofenceRuntime(){activationHits=0;activationSince=null;outsideSince=null;nextPassSince=null;inRangeLatched=false;upcomingActivationEvidence=null;}
   function passCurrentCheckpoint(reason='passed'){
     const cp=current(); if(!cp) return;
     if(cp.playable&&!state.completed.includes(cp.id)) unlockMission(cp.id);
+    const nextEvidence=upcomingActivationEvidence;
     state.routeIndex=nextRouteIndex(state.routeIndex);
     state.targetVisible=false;state.targetInRange=false;state.distance=null;state.lastMessage='SEARCHING FOR NEXT RECOVERY SIGNAL';
     resetGeofenceRuntime();
@@ -210,8 +220,10 @@
     // move navigation on to the next checkpoint while keeping the skipped
     // mission stored in Missions for later.
     primeCurrentCircuitTarget();
+    restoreUpcomingActivationEvidence(nextEvidence);
     save();
-    if(cp.playable&&!state.completed.includes(cp.id)){
+    // The mission currently being played is not a missed mission.
+    if(cp.playable&&!state.completed.includes(cp.id)&&state.missionOpen!==cp.id){
       addMessage(`missed:${cp.id}`,'MISSION CONTROL','CHECKPOINT STORED',`${cp.name} has been stored for later. Continue your route or complete the mission at any time from Missions.`,cp.id);
     } else updateRadarLive();
   }
