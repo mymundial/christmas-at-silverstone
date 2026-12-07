@@ -18,6 +18,18 @@
     aurora:{src:'./assets/installation-music-aurora.mp3',volume:.25},
     lapland:{src:'./assets/installation-music-lapland.mp3',volume:.25}
   });
+  // Preserve pre-Pass-1 Silverstone music centres until linear audio zones replace them.
+  // Local test audio still uses its separate active GPS profile.
+  const MUSIC_LEGACY_CENTRES=Object.freeze({
+    velocity:Object.freeze({lat:52.07672858114103,lng:-1.0179463765923242}),
+    spirit:Object.freeze({lat:52.07895798720806,lng:-1.0124059222979016}),
+    escapade:Object.freeze({lat:52.07480005189975,lng:-1.0102119794664433}),
+    comet:Object.freeze({lat:52.07247136741095,lng:-1.0099658493552224}),
+    jingle:Object.freeze({lat:52.067475902465475,lng:-1.0132842109045421}),
+    lando:Object.freeze({lat:52.06363909240851,lng:-1.017077251994755}),
+    aurora:Object.freeze({lat:52.065488708771205,lng:-1.0204674536551839}),
+    lapland:Object.freeze({lat:52.06828247188286,lng:-1.0234649670014986})
+  });
   let musicSource=null,musicGain=null,musicBuffer=null,musicStartedAt=0,musicOffset=0;
   let musicPausedId=null,musicPausedPosition=0;
   // Keep the background and most recently used installation decoded; avoid
@@ -49,7 +61,8 @@
     for(const cp of CHECKPOINTS){
       const track=MUSIC_TRACKS[cp.id];if(!track)continue;
       const cfg=activeConfig(cp);if(!cfg||cfg.geofence===false)continue;
-      const d=distanceMetres(fix.lat,fix.lng,cfg.lat,cfg.lng);
+      const centre=cfg.source==='MASTER'?(MUSIC_LEGACY_CENTRES[cp.id]||cfg):cfg;
+      const d=distanceMetres(fix.lat,fix.lng,centre.lat,centre.lng);
       if(cp.id===musicZone&&d<=(track.exitRadius??MUSIC_DEFAULT_RADIUS))insideCurrent=true;
       if(d<=(track.entryRadius??MUSIC_DEFAULT_RADIUS)&&d<nearestDistance){nearest=cp.id;nearestDistance=d;}
     }
