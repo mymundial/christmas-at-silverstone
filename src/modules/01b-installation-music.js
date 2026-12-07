@@ -1,6 +1,8 @@
   // One music channel for the whole guest experience. Add approved tracks here.
   // These radii never participate in checkpoint detection or mission unlocking.
-  const MUSIC_DEFAULT_RADIUS=120;
+  const MUSIC_LOCAL_TEST_RADIUS=120;
+  const MUSIC_ROUTE_WIDTH=25;
+  const MUSIC_ROUTE_BUFFER=10;
   const MUSIC_FADE_SECONDS=.25;
   const MUSIC_DUCK_FACTOR=.25;
   const MUSIC_DUCK_SECONDS=.2;
@@ -18,18 +20,63 @@
     aurora:{src:'./assets/installation-music-aurora.mp3',volume:.25},
     lapland:{src:'./assets/installation-music-lapland.mp3',volume:.25}
   });
-  // Preserve pre-Pass-1 Silverstone music centres until linear audio zones replace them.
-  // Local test audio still uses its separate active GPS profile.
-  const MUSIC_LEGACY_CENTRES=Object.freeze({
-    velocity:Object.freeze({lat:52.07672858114103,lng:-1.0179463765923242}),
-    spirit:Object.freeze({lat:52.07895798720806,lng:-1.0124059222979016}),
-    escapade:Object.freeze({lat:52.07480005189975,lng:-1.0102119794664433}),
-    comet:Object.freeze({lat:52.07247136741095,lng:-1.0099658493552224}),
-    jingle:Object.freeze({lat:52.067475902465475,lng:-1.0132842109045421}),
-    lando:Object.freeze({lat:52.06363909240851,lng:-1.017077251994755}),
-    aurora:Object.freeze({lat:52.065488708771205,lng:-1.0204674536551839}),
-    lapland:Object.freeze({lat:52.06828247188286,lng:-1.0234649670014986})
-  });
+  // Surveyed installation boundaries; project onto the existing GP centreline.
+  // MC-03 and MC-12 intentionally use the background soundtrack.
+  const MUSIC_ROUTE_POINTS=Object.freeze([
+    ['entry',[52.0731311,-1.0115753],[52.0755370,-1.0158269]],
+    ['velocity',[52.0755370,-1.0158269],[52.0771049,-1.0188243]],
+    ['power',[52.0786293,-1.0182244],[52.0788632,-1.0145091]],
+    ['spirit',[52.0789306,-1.0121329],[52.0770991,-1.0105233]],
+    ['escapade',[52.0756785,-1.0102848],[52.0749385,-1.0102484]],
+    ['comet',[52.0734786,-1.0095068],[52.0707428,-1.0093524]],
+    ['jingle',[52.0690933,-1.0117936],[52.0647838,-1.0155490]],
+    ['lando',[52.0635055,-1.0175048],[52.0637638,-1.0187287]],
+    ['aurora',[52.0648211,-1.0196611],[52.0661934,-1.0224103]],
+    ['lapland',[52.0677497,-1.0240602],[52.0710038,-1.0200252]],
+    ['northern',[52.0712052,-1.0166073],[52.0724566,-1.0130673]]
+  ]);
+  let musicRoute=null,musicRouteFix=null,musicRoutePending=null,musicRouteFinished=false;
+  function installationMusicRoute(){
+    if(musicRoute)return musicRoute;
+    const origin=projectGeoToRoute(...MUSIC_ROUTE_POINTS[0][1]).distance;
+    const zones=MUSIC_ROUTE_POINTS.map(([id,a,b])=>({id,start:forwardRouteDistance(origin,projectGeoToRoute(...a).distance),end:forwardRouteDistance(origin,projectGeoToRoute(...b).distance)}));
+    return musicRoute={origin,zones,finish:zones[zones.length-1].end};
+  }
+  function routeMusicCandidate(fix,now){
+    const route=installationMusicRoute(),p=projectGeoToRoute(fix.lat,fix.lng);
+    if(!p||p.offTrackDistance>MUSIC_ROUTE_WIDTH){
+      // Keep history briefly to reject jumps onto neighbouring sections.
+      if(musicRouteFix&&now-musicRouteFix.time>15000){musicRouteFix=null;musicRoutePending=null;}
+      return null;
+    }
+    let d=forwardRouteDistance(route.origin,p.distance);
+    // Treat the metres immediately before Circuit Link as negative, not as a completed lap.
+    if(d>SILVERSTONE_ROUTE_LENGTH-60)d-=SILVERSTONE_ROUTE_LENGTH;
+    if(musicRouteFix){
+      const dt=Math.max(0,(now-musicRouteFix.time)/1000);
+      const delta=d-musicRouteFix.d;
+      if(dt<15&&(delta < -35 || delta > Math.max(75,dt*20+35))){
+        // Do not switch to a distant lap section on one GPS jump. Re-anchor only
+        // after sustained consistent fixes (also supports joining/reacquisition).
+        if(!musicRoutePending||Math.abs(d-musicRoutePending.d)>60){musicRoutePending={d,first:d,time:now,hits:1};return null;}
+        musicRoutePending.hits++;musicRoutePending.d=d;
+        // A stationary cluster on a distant section is not enough evidence to
+        // switch routes. Require forward movement as well as repeated fixes.
+        if(musicRoutePending.hits<3||now-musicRoutePending.time<4000||d-musicRoutePending.first<10)return null;
+      }
+    }
+    musicRoutePending=null;musicRouteFix={d,time:now};
+    if(d>=route.finish&&d<route.finish+100)musicRouteFinished=true;
+    if(musicRouteFinished)return null;
+    for(const z of route.zones){
+      if(!MUSIC_TRACKS[z.id])continue;
+      // Circuit Link begins at its surveyed start and hands directly to Parc Fermé.
+      const start=z.id==='entry'||z.id==='velocity'?z.start:z.start-MUSIC_ROUTE_BUFFER;
+      const end=z.id==='entry'?z.end:z.end+MUSIC_ROUTE_BUFFER;
+      if(d>=start&&d<end)return z.id;
+    }
+    return null;
+  }
   let musicSource=null,musicGain=null,musicBuffer=null,musicStartedAt=0,musicOffset=0;
   let musicPausedId=null,musicPausedPosition=0;
   // Keep the background and most recently used installation decoded; avoid
@@ -48,7 +95,7 @@
   function musicTrackVolume(id){return MUSIC_TRACKS[id]?.volume??.25;}
   function musicTargetVolume(id){return musicTrackVolume(id)*(musicNarrativeLocks.size?MUSIC_DUCK_FACTOR:1);}
   function musicDesired(){
-    if(!musicHasConsent()||state.missionOpen==='elf-radio'||state.elfAudioOn)return null;
+    if(!musicHasConsent())return null;
     if(state.mode!=='live'||state.gpsEnabled===false)return MUSIC_TRACKS[state.missionOpen]?state.missionOpen:'background';
     return musicZone&&MUSIC_TRACKS[musicZone]?musicZone:'background';
   }
@@ -57,28 +104,34 @@
     if(!fix||!Number.isFinite(fix.lat)||!Number.isFinite(fix.lng)||!Number.isFinite(Number(fix.accuracy))||Number(fix.accuracy)>40)return;
     // A forced reprocessing of the last GPS reading is not a new fix.
     if(Number.isFinite(fix.timestamp)){if(fix.timestamp===musicLastFixTimestamp)return;musicLastFixTimestamp=fix.timestamp;}
-    let nearest=null,nearestDistance=Infinity,insideCurrent=false;
-    for(const cp of CHECKPOINTS){
-      const track=MUSIC_TRACKS[cp.id];if(!track)continue;
-      const cfg=activeConfig(cp);if(!cfg||cfg.geofence===false)continue;
-      const centre=cfg.source==='MASTER'?(MUSIC_LEGACY_CENTRES[cp.id]||cfg):cfg;
-      const d=distanceMetres(fix.lat,fix.lng,centre.lat,centre.lng);
-      if(cp.id===musicZone&&d<=(track.exitRadius??MUSIC_DEFAULT_RADIUS))insideCurrent=true;
-      if(d<=(track.entryRadius??MUSIC_DEFAULT_RADIUS)&&d<nearestDistance){nearest=cp.id;nearestDistance=d;}
-    }
-    const next=insideCurrent?musicZone:nearest;
-    if(next===musicZone){musicCandidate=null;musicCandidateSince=0;musicCandidateHits=0;return;}
     const now=Date.now();
+    let next=null;
+    if(localTestEnabled){
+      // Preserve the separate Culcheth rehearsal profile.
+      let nearestDistance=Infinity,insideCurrent=false;
+      for(const cp of CHECKPOINTS){
+        if(!MUSIC_TRACKS[cp.id])continue;
+        const cfg=activeConfig(cp);if(!cfg||cfg.geofence===false||cfg.source==='MASTER')continue;
+        const d=distanceMetres(fix.lat,fix.lng,cfg.lat,cfg.lng);
+        if(cp.id===musicZone&&d<=MUSIC_LOCAL_TEST_RADIUS)insideCurrent=true;
+        if(d<=MUSIC_LOCAL_TEST_RADIUS&&d<nearestDistance){next=cp.id;nearestDistance=d;}
+      }
+      if(insideCurrent)next=musicZone;
+    }else next=routeMusicCandidate(fix,now);
+    if(next===musicZone){musicCandidate=null;musicCandidateSince=0;musicCandidateHits=0;return;}
     if(next!==musicCandidate||!musicCandidateSince){musicCandidate=next;musicCandidateSince=now;musicCandidateHits=1;return;}
     musicCandidateHits++;
     if(musicCandidateHits>=2&&now-musicCandidateSince>=1200){
       musicZone=next;musicCandidate=null;musicCandidateSince=0;musicCandidateHits=0;syncMissionMusic();
     }
   }
-  function resetInstallationMusicZone(){musicZone=null;musicCandidate=null;musicCandidateSince=0;musicCandidateHits=0;musicLastFixTimestamp=null;}
+  function resetInstallationMusicZone(){musicZone=null;musicCandidate=null;musicCandidateSince=0;musicCandidateHits=0;musicLastFixTimestamp=null;musicRouteFix=null;musicRoutePending=null;musicRouteFinished=false;}
+  let musicPending=false,musicResumePending=null,musicRetryAfter=0,musicImmediatePending=false;
   function ensureMusicGraph(){
     const ctx=ensureAudio();if(!ctx)return null;
-    if(!musicGain){musicGain=ctx.createGain();musicGain.gain.value=0;musicGain.connect(ctx.destination);}
+    if(!musicGain){musicGain=ctx.createGain();musicGain.gain.value=0;musicGain.connect(ctx.destination);
+      ctx.addEventListener?.('statechange',()=>{if(ctx.state==='running'&&musicHasConsent())syncMissionMusic(true);});
+    }
     return ctx;
   }
   function setMissionMusicGain(value,seconds=0){
@@ -124,44 +177,63 @@
     musicLoads.set(id,promise);return promise;
   }
   function startMissionMusicBuffer(id,buffer,fadeSeconds,restart){
-    const ctx=ensureMusicGraph();if(!ctx)return;
+    const ctx=ensureMusicGraph();if(!ctx||ctx.state!=='running')throw new Error('Music context not running');
     if(musicCurrent==='background'&&musicSource)musicBackgroundTime=musicPosition();
     let position=restart?0:id===musicPausedId?musicPausedPosition:id==='background'?musicBackgroundTime:0;
     if(!restart&&musicCurrent===id&&musicSource)position=musicPosition();
     stopMusicSource();musicPausedId=null;
     musicCurrent=id;musicBuffer=buffer;musicOffset=position%buffer.duration;musicStartedAt=ctx.currentTime;
     const source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;source.loopStart=0;source.loopEnd=buffer.duration;
-    source.connect(musicGain);musicSource=source;
+    source.connect(musicGain);
     setMissionMusicGain(fadeSeconds===0?musicTargetVolume(id):0);
-    source.start(0,musicOffset);setMissionMusicGain(musicTargetVolume(id),fadeSeconds);
+    try{source.start(0,musicOffset);}catch(err){source.disconnect();musicBuffer=null;throw err;}musicSource=source;source.onended=()=>{if(musicSource!==source)return;musicSource=null;musicBuffer=null;musicRequested=null;musicPending=false;if(musicHasConsent())syncMissionMusic(true);};setMissionMusicGain(musicTargetVolume(id),fadeSeconds);
     for(const key of musicBuffers.keys())if(key!=='background'&&key!==id)musicBuffers.delete(key);
   }
   function syncMissionMusic(retry=false,restartComet=false,immediate=false){
     const id=musicDesired();
     if(!id){
       if(musicRequested!==null||musicSource||musicSwitchTimer){
-        clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicRequested=null;
+        clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicRequested=null;musicPending=false;musicImmediatePending=false;
         if(musicSource){musicPausedId=musicCurrent;musicPausedPosition=musicPosition();if(musicCurrent==='background')musicBackgroundTime=musicPausedPosition;}
         stopMusicSource();setMissionMusicGain(0);
       }
       return;
     }
+    if(immediate)musicImmediatePending=true;
     const ctx=ensureMusicGraph();if(!ctx)return;
+    // A gesture must resume the context before async fetch/decode can start audio.
+    // Do not mark a request as handled while the context is suspended.
+    if(ctx.state!=='running'){
+      if(!musicResumePending){
+        try{const resume=ctx.resume();musicResumePending=Promise.resolve(resume).then(()=>{musicResumePending=null;if(ctx.state==='running')syncMissionMusic(true);},err=>{musicResumePending=null;console.warn('Mission music context unavailable',err);});}catch(err){musicResumePending=null;console.warn('Mission music context unavailable',err);}
+      }
+      return;
+    }
     const restart=restartComet&&id==='comet';
-    if(musicRequested===id&&!restart&&!immediate)return;
-    clearTimeout(musicSwitchTimer);musicSwitchTimer=0;const token=++musicVersion;musicRequested=id;
-    if(musicCurrent===id&&musicSource&&!restart){setMissionMusicGain(musicTargetVolume(id),immediate?0:MUSIC_FADE_SECONDS);return;}
+    if(musicRequested===id&&!restart&&!immediate&&(musicPending||musicSwitchTimer||(musicCurrent===id&&musicIsPlaying())))return;
+    if(!retry&&!immediate&&Date.now()<musicRetryAfter)return;
+    const instant=musicImmediatePending||!musicSource;musicImmediatePending=false;
+    clearTimeout(musicSwitchTimer);musicSwitchTimer=0;const token=++musicVersion;musicRequested=id;musicPending=true;
+    if(musicCurrent===id&&musicIsPlaying()&&!restart){musicPending=false;setMissionMusicGain(musicTargetVolume(id),instant?0:MUSIC_FADE_SECONDS);return;}
+    const failed=err=>{
+      if(token!==musicVersion)return;
+      musicPending=false;musicRequested=null;musicRetryAfter=Date.now()+1000;
+      if(musicSource)setMissionMusicGain(musicTargetVolume(musicCurrent),MUSIC_FADE_SECONDS);
+      console.warn('Mission music playback unavailable',err);
+    };
     const ready=buffer=>{
       if(token!==musicVersion||musicDesired()!==id)return;
-      const start=()=>{musicSwitchTimer=0;if(token===musicVersion&&musicDesired()===id)startMissionMusicBuffer(id,buffer,immediate?0:MUSIC_FADE_SECONDS,restart);};
-      // Wait for decoding before fading the outgoing track, so a network
-      // delay cannot introduce a silent interval between soundtracks.
-      if(musicSource&&!immediate&&ctx.state==='running'){setMissionMusicGain(0,MUSIC_FADE_SECONDS);musicSwitchTimer=setTimeout(start,MUSIC_FADE_SECONDS*1000);}else start();
+      const start=()=>{
+        musicSwitchTimer=0;
+        if(token!==musicVersion||musicDesired()!==id)return;
+        try{startMissionMusicBuffer(id,buffer,instant?0:MUSIC_FADE_SECONDS,restart);musicPending=false;musicRetryAfter=0;}
+        catch(err){failed(err);}
+      };
+      if(ctx.state!=='running'){failed(new Error('Music context suspended during loading'));return;}
+      if(musicSource&&!instant){setMissionMusicGain(0,MUSIC_FADE_SECONDS);musicSwitchTimer=setTimeout(start,MUSIC_FADE_SECONDS*1000);}else start();
     };
     if(musicBuffers.has(id)){ready(musicBuffers.get(id));return;}
-    loadMissionMusicBuffer(id,ctx).then(ready).catch(err=>{
-      if(token===musicVersion){musicRequested=null;if(musicSource)setMissionMusicGain(musicTargetVolume(musicCurrent),MUSIC_FADE_SECONDS);console.warn('Mission music buffer unavailable',err);}
-    });
+    loadMissionMusicBuffer(id,ctx).then(ready).catch(failed);
   }
   // Keep the music clock running throughout speech; overlapping owners retain ducking.
   function pauseMusicForNarrative(owner){
@@ -181,6 +253,7 @@
   document.addEventListener('click',()=>{if(musicHasConsent())syncMissionMusic(true);},true);
   document.addEventListener('pointerup',()=>{if(musicHasConsent())syncMissionMusic(true);},true);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&musicHasConsent())syncMissionMusic(true);});
+  window.addEventListener('pageshow',()=>{if(musicHasConsent())syncMissionMusic(true);});
 
   // All bespoke gameplay cues now use the existing Circuit Link sine-tone
   // generator. This lightweight cue retains cancellation and ended callbacks
