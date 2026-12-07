@@ -77,16 +77,9 @@
     }
     return null;
   }
-  let musicSource=null,musicGain=null,musicBuffer=null,musicStartedAt=0,musicOffset=0;
-  let musicPausedId=null,musicPausedPosition=0;
-  // Keep the background and most recently used installation decoded; avoid
-  // retaining all eleven stereo PCM buffers on mobile devices.
-  const musicBuffers=new Map(),musicLoads=new Map();
-  // Measured decoded MP3 boundary silence (seconds). The decoder handles
-  // encoder delay/padding; these bounds remove only residual silence.
-  const MUSIC_LOOP_TRIM=Object.freeze({background:[.008,.010],entry:[.012,.020],velocity:[.008,0],aurora:[.029,0]});
+  let musicElement=null,musicGain=null,musicGraphFailed=false;
   let musicCurrent=null,musicRequested=null,musicSwitchTimer=0,musicVersion=0;
-  let musicBackgroundTime=0,musicZone=null;
+  let musicPlayPending=false,musicBackgroundTime=0,musicZone=null;
   let musicCandidate=null,musicCandidateSince=0,musicCandidateHits=0,musicLastFixTimestamp=null;
   let musicParty=false;
   const musicNarrativeLocks=new Set();
@@ -126,114 +119,81 @@
     }
   }
   function resetInstallationMusicZone(){musicZone=null;musicCandidate=null;musicCandidateSince=0;musicCandidateHits=0;musicLastFixTimestamp=null;musicRouteFix=null;musicRoutePending=null;musicRouteFinished=false;}
-  let musicPending=false,musicResumePending=null,musicRetryAfter=0,musicImmediatePending=false;
-  function ensureMusicGraph(){
-    const ctx=ensureAudio();if(!ctx)return null;
-    if(!musicGain){musicGain=ctx.createGain();musicGain.gain.value=0;musicGain.connect(ctx.destination);
-      ctx.addEventListener?.('statechange',()=>{if(ctx.state==='running'&&musicHasConsent())syncMissionMusic(true);});
+  function ensureMusicElement(){
+    if(!musicElement){musicElement=new Audio();musicElement.preload='auto';musicElement.loop=true;}
+    if(!musicGain&&!musicGraphFailed){
+      try{
+        const ctx=ensureAudio();if(ctx){
+          const source=ctx.createMediaElementSource(musicElement);
+          musicGain=ctx.createGain();musicGain.gain.value=0;
+          source.connect(musicGain).connect(ctx.destination);musicElement.volume=1;
+        }
+      }catch(err){musicGraphFailed=true;console.warn('Mission music gain unavailable',err);}
     }
-    return ctx;
+    return musicElement;
   }
   function setMissionMusicGain(value,seconds=0){
-    if(!musicGain||!audioCtx)return;
-    const now=audioCtx.currentTime,g=musicGain.gain;
-    let held=false;
-    if(typeof g.cancelAndHoldAtTime==='function'){try{g.cancelAndHoldAtTime(now);held=true;}catch{}}
-    if(!held){const previous=g.value;g.cancelScheduledValues(now);g.setValueAtTime(previous,now);}
-    if(seconds>0)g.linearRampToValueAtTime(value,now+seconds);else g.setValueAtTime(value,now);
+    if(!musicElement)return;
+    if(musicGain&&audioCtx){
+      const now=audioCtx.currentTime,g=musicGain.gain;
+      let held=false;
+      if(typeof g.cancelAndHoldAtTime==='function'){try{g.cancelAndHoldAtTime(now);held=true;}catch{}}
+      if(!held){const previous=g.value;g.cancelScheduledValues(now);g.setValueAtTime(previous,now);}
+      if(seconds>0)g.linearRampToValueAtTime(value,now+seconds);else g.setValueAtTime(value,now);
+    }else{try{musicElement.volume=value;}catch{}}
   }
-  function musicIsPlaying(){return !!musicSource&&audioCtx?.state==='running';}
-  function musicPosition(){
-    if(!musicSource||!musicBuffer||!audioCtx)return 0;
-    return (musicOffset+Math.max(0,audioCtx.currentTime-musicStartedAt))%musicBuffer.duration;
+  function playMissionMusicElement(fadeSeconds=MUSIC_FADE_SECONDS){
+    if(!musicElement||musicPlayPending||!musicElement.paused||!musicRequested||musicCurrent!==musicRequested)return;
+    const token=musicVersion;
+    try{
+      musicPlayPending=true;
+      const play=musicElement.play();
+      Promise.resolve(play).then(()=>{
+        if(token!==musicVersion)return;
+        musicPlayPending=false;
+        if(musicRequested!==musicCurrent||!musicDesired()){musicElement.pause();return;}
+        setMissionMusicGain(musicTargetVolume(musicCurrent),fadeSeconds);
+      },err=>{if(token===musicVersion){musicPlayPending=false;console.warn('Mission music playback blocked',err);}});
+    }catch(err){musicPlayPending=false;console.warn('Mission music playback blocked',err);}
   }
-  function stopMusicSource(){
-    if(musicSource){try{musicSource.stop();}catch{}try{musicSource.disconnect();}catch{}musicSource=null;}
-    musicBuffer=null;
-  }
-  function loadMissionMusicBuffer(id,ctx){
-    if(musicBuffers.has(id))return Promise.resolve(musicBuffers.get(id));
-    if(musicLoads.has(id))return musicLoads.get(id);
-    const promise=fetch(MUSIC_TRACKS[id].src).then(response=>{
-      if(!response.ok)throw new Error('Music HTTP '+response.status);
-      return response.arrayBuffer();
-    }).then(bytes=>ctx.decodeAudioData(bytes)).then(decoded=>{
-      const trim=MUSIC_LOOP_TRIM[id]||[0,0],rate=decoded.sampleRate;
-      const start=Math.round(trim[0]*rate),end=decoded.length-Math.round(trim[1]*rate);
-      const buffer=ctx.createBuffer(decoded.numberOfChannels,end-start,rate);
-      // A tiny endpoint correction removes waveform steps/clicks without
-      // adding silence or fading the musical phrase. Preserve loop length.
-      const edge=Math.min(Math.round(rate*.002),Math.floor(buffer.length/2));
-      for(let channel=0;channel<buffer.numberOfChannels;channel++){
-        const out=buffer.getChannelData(channel);out.set(decoded.getChannelData(channel).subarray(start,end));
-        const midpoint=(out[0]+out[out.length-1])*.5;
-        const first=midpoint-out[0],last=midpoint-out[out.length-1];
-        for(let i=0;i<edge;i++){const weight=.5+.5*Math.cos(Math.PI*i/edge);out[i]+=first*weight;out[out.length-1-i]+=last*weight;}
-      }
-      musicBuffers.set(id,buffer);
-      for(const key of musicBuffers.keys())if(key!=='background'&&key!==id&&key!==musicCurrent&&key!==musicRequested)musicBuffers.delete(key);
-      return buffer;
-    }).finally(()=>musicLoads.delete(id));
-    musicLoads.set(id,promise);return promise;
-  }
-  function startMissionMusicBuffer(id,buffer,fadeSeconds,restart){
-    const ctx=ensureMusicGraph();if(!ctx||ctx.state!=='running')throw new Error('Music context not running');
-    if(musicCurrent==='background'&&musicSource)musicBackgroundTime=musicPosition();
-    let position=restart?0:id===musicPausedId?musicPausedPosition:id==='background'?musicBackgroundTime:0;
-    if(!restart&&musicCurrent===id&&musicSource)position=musicPosition();
-    stopMusicSource();musicPausedId=null;
-    musicCurrent=id;musicBuffer=buffer;musicOffset=position%buffer.duration;musicStartedAt=ctx.currentTime;
-    const source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;source.loopStart=0;source.loopEnd=buffer.duration;
-    source.connect(musicGain);
-    setMissionMusicGain(fadeSeconds===0?musicTargetVolume(id):0);
-    try{source.start(0,musicOffset);}catch(err){source.disconnect();musicBuffer=null;throw err;}musicSource=source;source.onended=()=>{if(musicSource!==source)return;musicSource=null;musicBuffer=null;musicRequested=null;musicPending=false;if(musicHasConsent())syncMissionMusic(true);};setMissionMusicGain(musicTargetVolume(id),fadeSeconds);
-    for(const key of musicBuffers.keys())if(key!=='background'&&key!==id)musicBuffers.delete(key);
+  function switchMissionMusic(id,restart=false,fadeSeconds=MUSIC_FADE_SECONDS){
+    const el=ensureMusicElement();
+    clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicPlayPending=false;
+    if(musicCurrent!==id){
+      if(musicCurrent==='background'&&Number.isFinite(el.currentTime))musicBackgroundTime=el.currentTime;
+      el.pause();setMissionMusicGain(0);musicCurrent=id;el.src=MUSIC_TRACKS[id].src;el.loop=true;
+      const position=id==='background'?musicBackgroundTime:0;
+      try{el.currentTime=position;}catch{}
+    }else if(restart){try{el.currentTime=0;}catch{}}
+    musicRequested=id;
+    if(el.paused){setMissionMusicGain(fadeSeconds===0?musicTargetVolume(id):0);playMissionMusicElement(fadeSeconds);}
+    else setMissionMusicGain(musicTargetVolume(id),fadeSeconds);
   }
   function syncMissionMusic(retry=false,restartComet=false,immediate=false){
     const id=musicDesired();
     if(!id){
-      if(musicRequested!==null||musicSource||musicSwitchTimer){
-        clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicRequested=null;musicPending=false;musicImmediatePending=false;
-        if(musicSource){musicPausedId=musicCurrent;musicPausedPosition=musicPosition();if(musicCurrent==='background')musicBackgroundTime=musicPausedPosition;}
-        stopMusicSource();setMissionMusicGain(0);
+      if(musicSwitchTimer||musicRequested!==null||musicElement&&!musicElement.paused){
+        clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicPlayPending=false;musicRequested=null;
+        if(musicElement){musicElement.pause();setMissionMusicGain(0);}
       }
       return;
     }
-    if(immediate)musicImmediatePending=true;
-    const ctx=ensureMusicGraph();if(!ctx)return;
-    // A gesture must resume the context before async fetch/decode can start audio.
-    // Do not mark a request as handled while the context is suspended.
-    if(ctx.state!=='running'){
-      if(!musicResumePending){
-        try{const resume=ctx.resume();musicResumePending=Promise.resolve(resume).then(()=>{musicResumePending=null;if(ctx.state==='running')syncMissionMusic(true);},err=>{musicResumePending=null;console.warn('Mission music context unavailable',err);});}catch(err){musicResumePending=null;console.warn('Mission music context unavailable',err);}
-      }
+    if(retry){try{ensureAudio();}catch{}}
+    if(immediate){switchMissionMusic(id,false,0);return;}
+    if(restartComet&&id==='comet'){switchMissionMusic(id,true);return;}
+    if(musicRequested===id){
+      if(retry&&!musicSwitchTimer)playMissionMusicElement();
       return;
     }
-    const restart=restartComet&&id==='comet';
-    if(musicRequested===id&&!restart&&!immediate&&(musicPending||musicSwitchTimer||(musicCurrent===id&&musicIsPlaying())))return;
-    if(!retry&&!immediate&&Date.now()<musicRetryAfter)return;
-    const instant=musicImmediatePending||!musicSource;musicImmediatePending=false;
-    clearTimeout(musicSwitchTimer);musicSwitchTimer=0;const token=++musicVersion;musicRequested=id;musicPending=true;
-    if(musicCurrent===id&&musicIsPlaying()&&!restart){musicPending=false;setMissionMusicGain(musicTargetVolume(id),instant?0:MUSIC_FADE_SECONDS);return;}
-    const failed=err=>{
-      if(token!==musicVersion)return;
-      musicPending=false;musicRequested=null;musicRetryAfter=Date.now()+1000;
-      if(musicSource)setMissionMusicGain(musicTargetVolume(musicCurrent),MUSIC_FADE_SECONDS);
-      console.warn('Mission music playback unavailable',err);
-    };
-    const ready=buffer=>{
-      if(token!==musicVersion||musicDesired()!==id)return;
-      const start=()=>{
-        musicSwitchTimer=0;
-        if(token!==musicVersion||musicDesired()!==id)return;
-        try{startMissionMusicBuffer(id,buffer,instant?0:MUSIC_FADE_SECONDS,restart);musicPending=false;musicRetryAfter=0;}
-        catch(err){failed(err);}
-      };
-      if(ctx.state!=='running'){failed(new Error('Music context suspended during loading'));return;}
-      if(musicSource&&!instant){setMissionMusicGain(0,MUSIC_FADE_SECONDS);musicSwitchTimer=setTimeout(start,MUSIC_FADE_SECONDS*1000);}else start();
-    };
-    if(musicBuffers.has(id)){ready(musicBuffers.get(id));return;}
-    loadMissionMusicBuffer(id,ctx).then(ready).catch(failed);
+    clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicPlayPending=false;musicRequested=id;
+    if(musicCurrent===id){playMissionMusicElement();setMissionMusicGain(musicTargetVolume(id),MUSIC_FADE_SECONDS);return;}
+    // One element, sequential fades (250ms out + 250ms in). If no gain
+    // graph is available, switch immediately rather than rely on iOS volume.
+    if(musicElement&&!musicElement.paused&&musicGain&&audioCtx?.state==='running'){
+      setMissionMusicGain(0,MUSIC_FADE_SECONDS);
+      const token=musicVersion;
+      musicSwitchTimer=setTimeout(()=>{musicSwitchTimer=0;if(token===musicVersion&&musicDesired()===id)switchMissionMusic(id);},MUSIC_FADE_SECONDS*1000);
+    }else switchMissionMusic(id);
   }
   // Keep the music clock running throughout speech; overlapping owners retain ducking.
   function pauseMusicForNarrative(owner){
@@ -253,7 +213,6 @@
   document.addEventListener('click',()=>{if(musicHasConsent())syncMissionMusic(true);},true);
   document.addEventListener('pointerup',()=>{if(musicHasConsent())syncMissionMusic(true);},true);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&musicHasConsent())syncMissionMusic(true);});
-  window.addEventListener('pageshow',()=>{if(musicHasConsent())syncMissionMusic(true);});
 
   // All bespoke gameplay cues now use the existing Circuit Link sine-tone
   // generator. This lightweight cue retains cancellation and ended callbacks
