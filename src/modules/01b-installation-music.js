@@ -3,7 +3,7 @@
   const MUSIC_LOCAL_TEST_RADIUS=120;
   const MUSIC_ROUTE_WIDTH=25;
   const MUSIC_ROUTE_BUFFER=10;
-  const MUSIC_FADE_SECONDS=.25;
+  const MUSIC_STATIC_SECONDS=.43;
   const MUSIC_DUCK_FACTOR=.25;
   const MUSIC_DUCK_SECONDS=.2;
   const MUSIC_RECOVERY_SECONDS=.5;
@@ -77,9 +77,11 @@
     }
     return null;
   }
-  let musicElement=null,musicGain=null,musicGraphFailed=false;
-  let musicCurrent=null,musicRequested=null,musicSwitchTimer=0,musicVersion=0;
-  let musicPlayPending=false,musicBackgroundTime=0,musicZone=null;
+  let musicCurrent=null,musicRequested=null,musicVersion=0;
+  let musicBackgroundTime=0,musicZone=null;
+  let musicActive=null,musicIncoming=null;
+  const musicDecks=[];
+  let musicStatic=null,musicSwitchTimer=0;
   let musicCandidate=null,musicCandidateSince=0,musicCandidateHits=0,musicLastFixTimestamp=null;
   let musicParty=false;
   const musicNarrativeLocks=new Set();
@@ -119,145 +121,129 @@
     }
   }
   function resetInstallationMusicZone(){musicZone=null;musicCandidate=null;musicCandidateSince=0;musicCandidateHits=0;musicLastFixTimestamp=null;musicRouteFix=null;musicRoutePending=null;musicRouteFinished=false;}
-  function ensureMusicElement(){
-    if(!musicElement){musicElement=new Audio();musicElement.preload='auto';musicElement.loop=true;}
-    if(!musicGain&&!musicGraphFailed){
-      try{
-        const ctx=ensureAudio();if(ctx){
-          const source=ctx.createMediaElementSource(musicElement);
-          musicGain=ctx.createGain();musicGain.gain.value=0;
-          source.connect(musicGain).connect(ctx.destination);musicElement.volume=1;
-        }
-      }catch(err){musicGraphFailed=true;console.warn('Mission music gain unavailable',err);}
-    }
-    return musicElement;
+  // Two reusable native decks: prepare the next track silently, then switch
+  // at full target gain. Never stop the outgoing deck before play succeeds.
+  function musicDeck(){
+    let deck=musicDecks.find(d=>d!==musicActive&&d!==musicIncoming);
+    if(deck)return deck;
+    const el=new Audio();el.preload='auto';el.loop=true;
+    deck={el,gain:null,id:null,playing:false};
+    try{const ctx=ensureAudio();if(ctx){const source=ctx.createMediaElementSource(el);deck.gain=ctx.createGain();deck.gain.gain.value=0;source.connect(deck.gain).connect(ctx.destination);el.volume=1;}}catch(err){console.warn('Mission music gain unavailable',err);}
+    musicDecks.push(deck);return deck;
   }
-  function setMissionMusicGain(value,seconds=0){
-    if(!musicElement)return;
-    if(musicGain&&audioCtx){
-      const now=audioCtx.currentTime,g=musicGain.gain;
-      let held=false;
+  function deckGain(deck,value,seconds=0){
+    if(!deck)return;
+    if(deck.gain&&audioCtx){const g=deck.gain.gain,now=audioCtx.currentTime;let held=false;
       if(typeof g.cancelAndHoldAtTime==='function'){try{g.cancelAndHoldAtTime(now);held=true;}catch{}}
       if(!held){const previous=g.value;g.cancelScheduledValues(now);g.setValueAtTime(previous,now);}
       if(seconds>0)g.linearRampToValueAtTime(value,now+seconds);else g.setValueAtTime(value,now);
-    }else{try{musicElement.volume=value;}catch{}}
+    }else{try{deck.el.volume=value;}catch{}}
   }
-  // Trial: native playback remains the primary startup path. Only the
-  // background track may switch to a decoded looping buffer after native
-  // playback has succeeded. All other tracks retain the existing player.
   let backgroundTrialBuffer=null,backgroundTrialLoad=null,backgroundTrialSource=null;
-  let backgroundTrialOffset=0,backgroundTrialStarted=0,backgroundTrialFailed=false;
-  function backgroundTrialPosition(){
-    const duration=backgroundTrialSource?.buffer?.duration||0;
-    return duration>0?(backgroundTrialOffset+Math.max(0,audioCtx.currentTime-backgroundTrialStarted))%duration:0;
+  let backgroundTrialGain=null,backgroundTrialAnalyser=null,backgroundTrialTimer=0;
+  let backgroundTrialFailed=false,backgroundTrialAudible=false,backgroundTrialDeck=null;
+  function setMissionMusicGain(value,seconds=0){
+    deckGain(musicActive,backgroundTrialAudible?0:value,seconds);
+    if(backgroundTrialGain&&audioCtx){const g=backgroundTrialGain.gain,now=audioCtx.currentTime;const prev=g.value;g.cancelScheduledValues(now);g.setValueAtTime(prev,now);const target=backgroundTrialAudible?value:0;if(seconds>0)g.linearRampToValueAtTime(target,now+seconds);else g.setValueAtTime(target,now);}
   }
-  function stopBackgroundTrial(){
-    const source=backgroundTrialSource;if(!source)return;
-    musicBackgroundTime=backgroundTrialPosition();backgroundTrialSource=null;
-    source.onended=null;try{source.stop();}catch{}try{source.disconnect();}catch{}
-    try{musicElement.currentTime=musicBackgroundTime;}catch{}
+  function stopBackgroundTrial(restore=false){
+    clearTimeout(backgroundTrialTimer);backgroundTrialTimer=0;
+    const source=backgroundTrialSource,deck=backgroundTrialDeck;
+    backgroundTrialSource=null;backgroundTrialAudible=false;backgroundTrialDeck=null;
+    if(source){source.onended=null;try{source.stop();}catch{}try{source.disconnect();}catch{}}
+    try{backgroundTrialAnalyser?.disconnect();backgroundTrialGain?.disconnect();}catch{}
+    backgroundTrialAnalyser=null;backgroundTrialGain=null;
+    if(restore&&deck===musicActive){deckGain(deck,musicTargetVolume('background'));if(deck.el.paused)deck.el.play().catch(()=>{});}
   }
-  function musicIsPlaying(){return !!backgroundTrialSource||!!musicElement&&!musicElement.paused;}
-  function fallbackBackgroundTrial(){
-    if(!backgroundTrialSource)return;
-    backgroundTrialFailed=true;stopBackgroundTrial();
-    if(musicCurrent==='background'&&musicRequested==='background'&&musicDesired()==='background')playMissionMusicElement(0);
-  }
+  function fallbackBackgroundTrial(){backgroundTrialFailed=true;stopBackgroundTrial(true);}
   function prepareBackgroundTrial(){
-    if(backgroundTrialFailed||backgroundTrialSource||!musicGain||!audioCtx||audioCtx.state!=='running'||musicCurrent!=='background'||musicRequested!=='background'||musicDesired()!=='background'||musicElement.paused)return;
-    const ctx=audioCtx,token=musicVersion;
-    if(!backgroundTrialLoad){
-      backgroundTrialLoad=backgroundTrialBuffer?Promise.resolve(backgroundTrialBuffer):Promise.resolve().then(()=>fetch(MUSIC_TRACKS.background.src)).then(response=>{if(!response.ok)throw new Error('Background audio fetch failed');return response.arrayBuffer();}).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{if(!buffer||!(buffer.duration>0))throw new Error('Empty background audio');backgroundTrialBuffer=buffer;return buffer;});
-      backgroundTrialLoad.catch(err=>{backgroundTrialFailed=true;console.warn('Background loop trial unavailable; native playback retained',err);});
-    }
+    // Native BGM throughout onboarding; keep it running as a silent safety
+    // source after a verified buffer handover, rather than pausing it.
+    const deck=musicActive,ctx=audioCtx;
+    if(!state.pitCrewConfirmed||backgroundTrialFailed||backgroundTrialSource||!deck?.gain||!ctx||ctx.state!=='running'||musicCurrent!=='background'||musicRequested!=='background'||musicDesired()!=='background'||deck.el.paused)return;
+    const token=musicVersion;
+    if(!backgroundTrialLoad){backgroundTrialLoad=backgroundTrialBuffer?Promise.resolve(backgroundTrialBuffer):fetch(MUSIC_TRACKS.background.src).then(r=>{if(!r.ok)throw Error('Background audio fetch failed');return r.arrayBuffer();}).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{if(!buffer||!(buffer.duration>0))throw Error('Empty background audio');return backgroundTrialBuffer=buffer;});backgroundTrialLoad.catch(()=>{backgroundTrialFailed=true;});}
     backgroundTrialLoad.then(buffer=>{
-      if(backgroundTrialFailed||backgroundTrialSource||token!==musicVersion||ctx!==audioCtx||ctx.state!=='running'||musicCurrent!=='background'||musicRequested!=='background'||musicDesired()!=='background'||musicElement.paused)return;
-      let source=null;
+      if(backgroundTrialFailed||backgroundTrialSource||token!==musicVersion||deck!==musicActive||ctx!==audioCtx||ctx.state!=='running'||musicDesired()!=='background'||deck.el.paused)return;
       try{
-        source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;source.loopStart=0;source.loopEnd=buffer.duration;source.connect(musicGain);
-        const offset=Math.max(0,musicElement.currentTime||0)%buffer.duration;
-        const started=ctx.currentTime;
+        const source=ctx.createBufferSource(),analyser=ctx.createAnalyser(),gain=ctx.createGain();
+        source.buffer=buffer;source.loop=true;source.loopStart=0;source.loopEnd=buffer.duration;gain.gain.value=0;analyser.fftSize=1024;
+        source.connect(analyser).connect(gain).connect(ctx.destination);
+        backgroundTrialSource=source;backgroundTrialGain=gain;backgroundTrialAnalyser=analyser;backgroundTrialDeck=deck;
         source.onended=()=>{if(backgroundTrialSource===source)fallbackBackgroundTrial();};
-        source.start(0,offset);
-        backgroundTrialOffset=offset;backgroundTrialStarted=started;backgroundTrialSource=source;
-        // Pause native only after the buffer source has started successfully.
-        musicElement.pause();
-      }catch(err){
-        if(backgroundTrialSource===source)backgroundTrialSource=null;
-        if(source){source.onended=null;try{source.stop();}catch{}try{source.disconnect();}catch{}}
-        backgroundTrialFailed=true;console.warn('Background loop trial failed; native playback retained',err);
-        if(musicElement.paused)playMissionMusicElement(0);
-      }
+        source.start(0,Math.max(0,deck.el.currentTime||0)%buffer.duration);
+        const samples=new Float32Array(analyser.fftSize),started=ctx.currentTime;let hits=0,lastSignal=performance.now();
+        function verify(){
+          if(backgroundTrialSource!==source)return;
+          if(deck!==musicActive||musicCurrent!=='background'){stopBackgroundTrial();return;}
+          if(ctx.state!=='running'){fallbackBackgroundTrial();return;}
+          analyser.getFloatTimeDomainData(samples);let peak=0;for(const x of samples)peak=Math.max(peak,Math.abs(x));
+          if(peak>.001){hits++;lastSignal=performance.now();}
+          if(!backgroundTrialAudible&&hits>=3&&ctx.currentTime-started>=.15){backgroundTrialAudible=true;setMissionMusicGain(musicTargetVolume('background'));}
+          if(performance.now()-lastSignal>1500){fallbackBackgroundTrial();return;}
+          backgroundTrialTimer=setTimeout(verify,80);
+        }
+        backgroundTrialTimer=setTimeout(verify,80);
+      }catch(err){fallbackBackgroundTrial();console.warn('Background loop trial unavailable',err);}
     }).catch(()=>{});
   }
-  function playMissionMusicElement(fadeSeconds=MUSIC_FADE_SECONDS){
-    if(!musicElement||backgroundTrialSource||musicPlayPending||!musicElement.paused||!musicRequested||musicCurrent!==musicRequested)return;
-    const token=musicVersion;
-    try{
-      musicPlayPending=true;
-      const play=musicElement.play();
-      Promise.resolve(play).then(()=>{
-        if(token!==musicVersion)return;
-        musicPlayPending=false;
-        if(musicRequested!==musicCurrent||!musicDesired()){musicElement.pause();return;}
-        setMissionMusicGain(musicTargetVolume(musicCurrent),fadeSeconds);
-        if(musicCurrent==='background')prepareBackgroundTrial();
-      },err=>{if(token===musicVersion){musicPlayPending=false;console.warn('Mission music playback blocked',err);}});
-    }catch(err){musicPlayPending=false;console.warn('Mission music playback blocked',err);}
+  function musicIsPlaying(){return !!musicActive&&(!musicActive.el.paused||backgroundTrialAudible);}
+  function stopMusicStatic(){const n=musicStatic;musicStatic=null;if(n){try{n.stop();}catch{}try{n.disconnect();}catch{}}}
+  function playMusicStatic(){
+    // Same bandpass noise recipe and level as the incoming transmission cue,
+    // but independent lifetime so render()/voice cleanup cannot cut it short.
+    stopMusicStatic();const ctx=ensureAudio();if(!ctx||ctx.state!=='running')return false;
+    try{const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*MUSIC_STATIC_SECONDS),ctx.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+      const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();n.buffer=buffer;f.type='bandpass';f.frequency.value=1900;f.Q.value=.65;g.gain.value=.05*.3;n.connect(f).connect(g).connect(ctx.destination);musicStatic=n;n.onended=()=>{if(musicStatic===n)musicStatic=null;try{n.disconnect();f.disconnect();g.disconnect();}catch{}};n.start();return true;
+    }catch(err){console.warn(err);return false;}
   }
-  function switchMissionMusic(id,restart=false,fadeSeconds=MUSIC_FADE_SECONDS){
-    const el=ensureMusicElement();
-    clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicPlayPending=false;
-    if(musicCurrent!==id){
-      const wasTrial=!!backgroundTrialSource;stopBackgroundTrial();
-      if(!wasTrial&&musicCurrent==='background'&&Number.isFinite(el.currentTime))musicBackgroundTime=el.currentTime;
-      el.pause();setMissionMusicGain(0);musicCurrent=id;el.src=MUSIC_TRACKS[id].src;el.loop=true;
-      const position=id==='background'?musicBackgroundTime:0;
-      try{el.currentTime=position;}catch{}
-    }else if(restart){try{el.currentTime=0;}catch{}}
-    musicRequested=id;
-    if(!musicIsPlaying()){setMissionMusicGain(fadeSeconds===0?musicTargetVolume(id):0);playMissionMusicElement(fadeSeconds);}
-    else setMissionMusicGain(musicTargetVolume(id),fadeSeconds);
+  function cancelMusicIncoming(){clearTimeout(musicSwitchTimer);musicSwitchTimer=0;stopMusicStatic();if(musicIncoming){deckGain(musicIncoming,0);musicIncoming.el.pause();musicIncoming=null;}}
+  function switchMissionMusic(id){
+    cancelMusicIncoming();const token=++musicVersion,deck=musicDeck();musicIncoming=deck;deck.id=id;deck.playing=false;
+    deckGain(deck,0);deck.el.src=MUSIC_TRACKS[id].src;deck.el.loop=true;
+    try{deck.el.currentTime=id==='background'?musicBackgroundTime:0;}catch{}
+    // First playback is initiated in the ENABLE AUDIO user gesture, at full gain.
+    deck.el.muted=false;
+    if(!musicActive)deckGain(deck,musicTargetVolume(id));
+    else if(!deck.gain){deck.el.muted=true;}
+    const fail=err=>{if(token!==musicVersion||musicIncoming!==deck)return;deckGain(deck,0);deck.el.pause();musicIncoming=null;console.warn('Mission music playback blocked',err);};
+    const commit=()=>{
+      if(token!==musicVersion||musicIncoming!==deck||musicDesired()!==id)return;
+      musicSwitchTimer=0;const previous=musicActive;
+      if(previous){if(musicCurrent==='background')musicBackgroundTime=previous.el.currentTime||0;stopBackgroundTrial();deckGain(previous,0);previous.el.pause();}
+      musicActive=deck;musicIncoming=null;musicCurrent=id;deck.playing=true;setMissionMusicGain(musicTargetVolume(id));deck.el.muted=false;
+      if(id==='background')prepareBackgroundTrial();
+    };
+    try{Promise.resolve(deck.el.play()).then(()=>{
+      if(token!==musicVersion||musicIncoming!==deck||musicDesired()!==id)return;
+      if(musicActive&&playMusicStatic())musicSwitchTimer=setTimeout(commit,MUSIC_STATIC_SECONDS*500);else commit();
+    },fail);}catch(err){fail(err);}
   }
   function syncMissionMusic(retry=false,restartComet=false,immediate=false){
     const id=musicDesired();
-    if(!id){
-      if(musicSwitchTimer||musicRequested!==null||musicIsPlaying()){
-        clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicPlayPending=false;musicRequested=null;
-        if(musicElement){stopBackgroundTrial();musicElement.pause();setMissionMusicGain(0);}
-      }
-      return;
-    }
+    if(!id){musicVersion++;cancelMusicIncoming();stopBackgroundTrial();if(musicActive){deckGain(musicActive,0);musicActive.el.pause();}musicActive=null;musicCurrent=null;musicRequested=null;return;}
     if(retry){try{ensureAudio();}catch{}}
-    if(immediate){switchMissionMusic(id,false,0);return;}
-    if(restartComet&&id==='comet'){switchMissionMusic(id,true);return;}
-    if(musicRequested===id){
-      if(retry&&!musicSwitchTimer){playMissionMusicElement();if(musicCurrent==='background')prepareBackgroundTrial();}
-      return;
+    if(musicRequested!==id){musicRequested=id;musicVersion++;cancelMusicIncoming();}
+    if(musicActive&&musicCurrent===id){
+      if(musicIncoming){musicVersion++;cancelMusicIncoming();}
+      if(musicActive.el.paused&&retry)musicActive.el.play().catch(()=>{});
+      if(id==='background')prepareBackgroundTrial();return;
     }
-    clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicPlayPending=false;musicRequested=id;
-    if(musicCurrent===id){playMissionMusicElement();setMissionMusicGain(musicTargetVolume(id),MUSIC_FADE_SECONDS);return;}
-    // One element, sequential fades (250ms out + 250ms in). If no gain
-    // graph is available, switch immediately rather than rely on iOS volume.
-    if(musicIsPlaying()&&musicGain&&audioCtx?.state==='running'){
-      setMissionMusicGain(0,MUSIC_FADE_SECONDS);
-      const token=musicVersion;
-      musicSwitchTimer=setTimeout(()=>{musicSwitchTimer=0;if(token===musicVersion&&musicDesired()===id)switchMissionMusic(id);},MUSIC_FADE_SECONDS*1000);
-    }else switchMissionMusic(id);
+    if(!musicIncoming)switchMissionMusic(id);
   }
   // Keep the music clock running throughout speech; overlapping owners retain ducking.
   function pauseMusicForNarrative(owner){
     const wasDucked=musicNarrativeLocks.size>0;
     musicNarrativeLocks.add(owner);
     syncMissionMusic();
-    if(!wasDucked&&musicCurrent&&musicRequested===musicCurrent&&!musicSwitchTimer&&musicDesired())setMissionMusicGain(musicTargetVolume(musicCurrent),MUSIC_DUCK_SECONDS);
+    if(!wasDucked&&musicCurrent&&musicDesired())setMissionMusicGain(musicTargetVolume(musicCurrent),MUSIC_DUCK_SECONDS);
   }
   function resumeMusicAfterNarrative(owner){
     const removed=musicNarrativeLocks.delete(owner);
     syncMissionMusic();
-    if(removed&&!musicNarrativeLocks.size&&musicCurrent&&musicRequested===musicCurrent&&!musicSwitchTimer&&musicDesired())setMissionMusicGain(musicTargetVolume(musicCurrent),MUSIC_RECOVERY_SECONDS);
+    if(removed&&!musicNarrativeLocks.size&&musicCurrent&&musicDesired())setMissionMusicGain(musicTargetVolume(musicCurrent),MUSIC_RECOVERY_SECONDS);
   }
-  function setLaplandPartyMusic(on){musicParty=on;if(musicCurrent==='lapland'&&musicRequested==='lapland')setMissionMusicGain(musicTargetVolume('lapland'),MUSIC_RECOVERY_SECONDS);}
+  function setLaplandPartyMusic(on){musicParty=on;if(musicCurrent==='lapland')setMissionMusicGain(musicTargetVolume('lapland'),MUSIC_RECOVERY_SECONDS);}
   // Retry playback only on a genuine interaction or visibility recovery, never
   // by briefly playing an unrequested voice clip. This also handles refreshes.
   document.addEventListener('click',()=>{if(musicHasConsent())syncMissionMusic(true);},true);
