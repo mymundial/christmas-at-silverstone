@@ -142,8 +142,56 @@
       if(seconds>0)g.linearRampToValueAtTime(value,now+seconds);else g.setValueAtTime(value,now);
     }else{try{musicElement.volume=value;}catch{}}
   }
+  // Trial: native playback remains the primary startup path. Only the
+  // background track may switch to a decoded looping buffer after native
+  // playback has succeeded. All other tracks retain the existing player.
+  let backgroundTrialBuffer=null,backgroundTrialLoad=null,backgroundTrialSource=null;
+  let backgroundTrialOffset=0,backgroundTrialStarted=0,backgroundTrialFailed=false;
+  function backgroundTrialPosition(){
+    const duration=backgroundTrialSource?.buffer?.duration||0;
+    return duration>0?(backgroundTrialOffset+Math.max(0,audioCtx.currentTime-backgroundTrialStarted))%duration:0;
+  }
+  function stopBackgroundTrial(){
+    const source=backgroundTrialSource;if(!source)return;
+    musicBackgroundTime=backgroundTrialPosition();backgroundTrialSource=null;
+    source.onended=null;try{source.stop();}catch{}try{source.disconnect();}catch{}
+    try{musicElement.currentTime=musicBackgroundTime;}catch{}
+  }
+  function musicIsPlaying(){return !!backgroundTrialSource||!!musicElement&&!musicElement.paused;}
+  function fallbackBackgroundTrial(){
+    if(!backgroundTrialSource)return;
+    backgroundTrialFailed=true;stopBackgroundTrial();
+    if(musicCurrent==='background'&&musicRequested==='background'&&musicDesired()==='background')playMissionMusicElement(0);
+  }
+  function prepareBackgroundTrial(){
+    if(backgroundTrialFailed||backgroundTrialSource||!musicGain||!audioCtx||audioCtx.state!=='running'||musicCurrent!=='background'||musicRequested!=='background'||musicDesired()!=='background'||musicElement.paused)return;
+    const ctx=audioCtx,token=musicVersion;
+    if(!backgroundTrialLoad){
+      backgroundTrialLoad=backgroundTrialBuffer?Promise.resolve(backgroundTrialBuffer):Promise.resolve().then(()=>fetch(MUSIC_TRACKS.background.src)).then(response=>{if(!response.ok)throw new Error('Background audio fetch failed');return response.arrayBuffer();}).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{if(!buffer||!(buffer.duration>0))throw new Error('Empty background audio');backgroundTrialBuffer=buffer;return buffer;});
+      backgroundTrialLoad.catch(err=>{backgroundTrialFailed=true;console.warn('Background loop trial unavailable; native playback retained',err);});
+    }
+    backgroundTrialLoad.then(buffer=>{
+      if(backgroundTrialFailed||backgroundTrialSource||token!==musicVersion||ctx!==audioCtx||ctx.state!=='running'||musicCurrent!=='background'||musicRequested!=='background'||musicDesired()!=='background'||musicElement.paused)return;
+      let source=null;
+      try{
+        source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;source.loopStart=0;source.loopEnd=buffer.duration;source.connect(musicGain);
+        const offset=Math.max(0,musicElement.currentTime||0)%buffer.duration;
+        const started=ctx.currentTime;
+        source.onended=()=>{if(backgroundTrialSource===source)fallbackBackgroundTrial();};
+        source.start(0,offset);
+        backgroundTrialOffset=offset;backgroundTrialStarted=started;backgroundTrialSource=source;
+        // Pause native only after the buffer source has started successfully.
+        musicElement.pause();
+      }catch(err){
+        if(backgroundTrialSource===source)backgroundTrialSource=null;
+        if(source){source.onended=null;try{source.stop();}catch{}try{source.disconnect();}catch{}}
+        backgroundTrialFailed=true;console.warn('Background loop trial failed; native playback retained',err);
+        if(musicElement.paused)playMissionMusicElement(0);
+      }
+    }).catch(()=>{});
+  }
   function playMissionMusicElement(fadeSeconds=MUSIC_FADE_SECONDS){
-    if(!musicElement||musicPlayPending||!musicElement.paused||!musicRequested||musicCurrent!==musicRequested)return;
+    if(!musicElement||backgroundTrialSource||musicPlayPending||!musicElement.paused||!musicRequested||musicCurrent!==musicRequested)return;
     const token=musicVersion;
     try{
       musicPlayPending=true;
@@ -153,6 +201,7 @@
         musicPlayPending=false;
         if(musicRequested!==musicCurrent||!musicDesired()){musicElement.pause();return;}
         setMissionMusicGain(musicTargetVolume(musicCurrent),fadeSeconds);
+        if(musicCurrent==='background')prepareBackgroundTrial();
       },err=>{if(token===musicVersion){musicPlayPending=false;console.warn('Mission music playback blocked',err);}});
     }catch(err){musicPlayPending=false;console.warn('Mission music playback blocked',err);}
   }
@@ -160,21 +209,22 @@
     const el=ensureMusicElement();
     clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicPlayPending=false;
     if(musicCurrent!==id){
-      if(musicCurrent==='background'&&Number.isFinite(el.currentTime))musicBackgroundTime=el.currentTime;
+      const wasTrial=!!backgroundTrialSource;stopBackgroundTrial();
+      if(!wasTrial&&musicCurrent==='background'&&Number.isFinite(el.currentTime))musicBackgroundTime=el.currentTime;
       el.pause();setMissionMusicGain(0);musicCurrent=id;el.src=MUSIC_TRACKS[id].src;el.loop=true;
       const position=id==='background'?musicBackgroundTime:0;
       try{el.currentTime=position;}catch{}
     }else if(restart){try{el.currentTime=0;}catch{}}
     musicRequested=id;
-    if(el.paused){setMissionMusicGain(fadeSeconds===0?musicTargetVolume(id):0);playMissionMusicElement(fadeSeconds);}
+    if(!musicIsPlaying()){setMissionMusicGain(fadeSeconds===0?musicTargetVolume(id):0);playMissionMusicElement(fadeSeconds);}
     else setMissionMusicGain(musicTargetVolume(id),fadeSeconds);
   }
   function syncMissionMusic(retry=false,restartComet=false,immediate=false){
     const id=musicDesired();
     if(!id){
-      if(musicSwitchTimer||musicRequested!==null||musicElement&&!musicElement.paused){
+      if(musicSwitchTimer||musicRequested!==null||musicIsPlaying()){
         clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicPlayPending=false;musicRequested=null;
-        if(musicElement){musicElement.pause();setMissionMusicGain(0);}
+        if(musicElement){stopBackgroundTrial();musicElement.pause();setMissionMusicGain(0);}
       }
       return;
     }
@@ -182,14 +232,14 @@
     if(immediate){switchMissionMusic(id,false,0);return;}
     if(restartComet&&id==='comet'){switchMissionMusic(id,true);return;}
     if(musicRequested===id){
-      if(retry&&!musicSwitchTimer)playMissionMusicElement();
+      if(retry&&!musicSwitchTimer){playMissionMusicElement();if(musicCurrent==='background')prepareBackgroundTrial();}
       return;
     }
     clearTimeout(musicSwitchTimer);musicSwitchTimer=0;musicVersion++;musicPlayPending=false;musicRequested=id;
     if(musicCurrent===id){playMissionMusicElement();setMissionMusicGain(musicTargetVolume(id),MUSIC_FADE_SECONDS);return;}
     // One element, sequential fades (250ms out + 250ms in). If no gain
     // graph is available, switch immediately rather than rely on iOS volume.
-    if(musicElement&&!musicElement.paused&&musicGain&&audioCtx?.state==='running'){
+    if(musicIsPlaying()&&musicGain&&audioCtx?.state==='running'){
       setMissionMusicGain(0,MUSIC_FADE_SECONDS);
       const token=musicVersion;
       musicSwitchTimer=setTimeout(()=>{musicSwitchTimer=0;if(token===musicVersion&&musicDesired()===id)switchMissionMusic(id);},MUSIC_FADE_SECONDS*1000);
