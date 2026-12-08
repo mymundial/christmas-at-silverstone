@@ -222,10 +222,8 @@
     primeCurrentCircuitTarget();
     restoreUpcomingActivationEvidence(nextEvidence);
     save();
-    // The mission currently being played is not a missed mission.
-    if(cp.playable&&!state.completed.includes(cp.id)&&state.missionOpen!==cp.id){
-      addMessage(`missed:${cp.id}`,'MISSION CONTROL','CHECKPOINT STORED',`${cp.name} has been stored for later. Continue your route or complete the mission at any time from Missions.`,cp.id);
-    } else updateRadarLive();
+    // Missed checkpoints remain available in Pit Stops without a Comms message.
+    updateRadarLive();
   }
   function triggerCircuitEntry(){
     const cp=CHECKPOINTS.find(checkpoint=>checkpoint.id==='entry');

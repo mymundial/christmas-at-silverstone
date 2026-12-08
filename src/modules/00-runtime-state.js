@@ -89,23 +89,23 @@
 
   const OPENING_MESSAGE = {
     sender:'MISSION CONTROL',
-    title:'RECOVERY MISSION ACTIVE',
-    body:'Santa-1 has lost power and is grounded at Silverstone. We’ll use the circuit and its racing technology to bring the sleigh back online.'
+    title:"CHRISTMAS NEEDS YOU!",
+    body:"Santa's sleigh has lost its Christmas magic and he's had to make an emergency pit stop at Silverstone! We need your help to get him flying again. Ready, Pit Crew?"
   };
 
   const COMPLETION_MESSAGES = {
-    entry:{sender:'MISSION CONTROL',title:'CIRCUIT POWER ROUTED',body:'We’re connected to the circuit. Energy is now reaching Santa-1 and the recovery can begin.'},
-    velocity:{sender:'ENGINEERING',title:'RACING DATA CAPTURED',body:'We’ve got the data we need. Aero, stability, power, control, traction and response have all been captured for the rebuild.'},
-    luffield:{sender:'COMMUNICATIONS',title:'COMMS ESTABLISHED',body:'We’ve got Santa back on comms. The link is clear and Mission Control can stay in contact from here.'},
-    power:{sender:'ENGINEERING',title:'POWER STABILISED',body:'The racing energy is stable and the interference has been cleared. We can now send it on to be stored.'},
-    spirit:{sender:'MISSION CONTROL',title:'SPIRIT CORE CHARGED',body:'The recovered energy is safely stored and both banks are holding steady. Santa-1 has a reliable power reserve again.'},
-    escapade:{sender:'PROPULSION SYSTEM',title:'PROPULSION ONLINE',body:'Propulsion is holding up at speed. Santa-1 can handle the power needed for flight.'},
-    comet:{sender:'CONTROL SYSTEM',title:'FLIGHT CONTROLS CALIBRATED',body:'Flight controls are calibrated and Santa-1 can now respond cleanly to rapid changes in direction.'},
-    jingle:{sender:'GUIDANCE SYSTEM',title:'GUIDANCE LOCKED',body:'Guidance is locked. All three beams are working together and Santa-1 has a stable flight reference.'},
-    lando:{sender:'RESPONSE SYSTEM',title:'RESPONSE CALIBRATED',body:'Response timing is where it needs to be. Santa-1 can now react quickly enough for high-speed flight.'},
-    aurora:{sender:'NAVIGATION',title:'NORTH POLE SIGNAL LOCKED',body:'We’ve got a strong North Pole signal. Navigation has a clear reference and the route home is confirmed.'},
-    lapland:{sender:'MISSION CONTROL',title:'LAUNCH SYSTEMS ONLINE',body:'Every restored system is responding correctly. Santa-1’s launch systems are online and ready for the final flight sequence.'},
-    northern:{sender:'MISSION CONTROL',title:'RECOVERY MISSION COMPLETE',body:'Santa-1 is airborne. Recovery complete. The Northern Flight is underway.'}
+    entry:{sender:'MISSION CONTROL',title:"WE'RE CONNECTED!",body:"Great work, Pit Crew! We're connected to the circuit and ready to borrow some of Silverstone's racing magic to fix Santa's sleigh."},
+    velocity:{sender:'ENGINEERING',title:"SAFETY CHECK PASSED!",body:"Every part has been scanned and signed off. On to the next stop!"},
+    luffield:{sender:'COMMUNICATIONS',title:"LOUD AND CLEAR!",body:"Box, box, Santa! Ho, ho, ho, I can hear you, Pit Crew! Thank you for fixing my radio."},
+    power:{sender:'ENGINEERING',title:"WE'VE GOT THE POWER!",body:"Brilliant work, Pit Crew! With a little help from our friends the Care Bears, we've got the sleigh's power working again."},
+    spirit:{sender:'MISSION CONTROL',title:"FULL OF CHRISTMAS SPIRIT!",body:"You've filled the sleigh with Christmas spirit! The batteries are charged and there's enough festive magic to keep Santa going."},
+    escapade:{sender:'PROPULSION SYSTEM',title:"RUDOLPH IS RARING TO GO!",body:"Ho, ho, ho! The reindeer have got their racing legs back. I think they're rather enjoying their visit to Silverstone!"},
+    comet:{sender:'CONTROL SYSTEM',title:"CORNERING LIKE A CHAMPION!",body:"The sleigh's steering is working beautifully. Santa will be swooping around rooftops like a racing driver in no time!"},
+    jingle:{sender:'GUIDANCE SYSTEM',title:"NOW THAT'S SLEIGH SPEED!",body:"Ho, ho, ho! You've got my sleigh flying straight and true again. I might even give the racing drivers a run for their money!"},
+    lando:{sender:'RESPONSE SYSTEM',title:"READY FOR A PERFECT LANDING!",body:"Lightning-fast reactions, Pit Crew! Thanks to you, Santa's sleigh can react in time for those tricky rooftop landings."},
+    aurora:{sender:'NAVIGATION',title:"NEXT STOP, THE NORTH POLE!",body:"You've found my way home! Mrs Claus will be pleased. I just hope she's kept the mince pies warm for me."},
+    lapland:{sender:'MISSION CONTROL',title:"ALL SYSTEMS GO!",body:"Every check is complete and the sleigh is ready for take-off. What a fantastic job, Pit Crew! Just one last mission to go."},
+    northern:{sender:'MISSION CONTROL',title:"CHRISTMAS IS SAVED!",body:"Ho, ho, ho! Every bit of my sleigh is fixed and the reindeer are raring to go. Thank you for being the best Pit Crew ever. I won't forget it!"}
   };
 
   const SLEIGH_STAGES = [
@@ -184,7 +184,7 @@
       // Strip legacy MC-03 messages from the old ELF FM checkpoint implementation,
       // then refresh persisted feed copy from the current canonical scripts.
       const messages=(Array.isArray(parsed.messages)?parsed.messages:[])
-        .filter(m=>m?.checkpointId!=='elf'&&!String(m?.key||'').includes(':elf'))
+        .filter(m=>m?.checkpointId!=='elf'&&!String(m?.key||'').includes(':elf')&&!String(m?.key||'').startsWith('missed:'))
         .map(m=>{
           if(m?.key==='opening') return {...m,...OPENING_MESSAGE};
           const key=String(m?.key||'');
@@ -206,6 +206,7 @@
         completed,
         available,
         messages,
+        messageAlert:Boolean(parsed.messageAlert)&&messages.some(m=>!m.read),
         routeIndex,
         routeRevision:5,
         missionOpen:parsed.missionOpen==='entry'?null:(parsed.missionOpen||null),
