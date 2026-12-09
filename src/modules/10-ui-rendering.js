@@ -154,7 +154,7 @@
       return;
     }
     if(state.missionOpen){ app.innerHTML=shell(renderMission(state.missionOpen),false); bindGlobal(); bindMission(state.missionOpen); return; }
-    if(state.nav==='radar'&&!state.elfPromptSeen&&!state.elfUnlocked){ app.innerHTML=shell(renderElfOnboarding(),false); bindGlobal(); return; }
+    if(state.nav==='radar'&&!state.elfPromptSeen&&!state.elfUnlocked){ warmBackgroundMusic(); app.innerHTML=shell(renderElfOnboarding(),false); bindGlobal(); return; }
     if(state.nav==='radar'&&state.elfPromptSeen&&!state.pitCrewConfirmed){ app.innerHTML=shell(renderPitCrewOnboarding(),false); bindGlobal(); return; }
     if(state.nav==='comms') markAllMessagesRead();
     renderNavShell();

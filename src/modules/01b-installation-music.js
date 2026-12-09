@@ -3,6 +3,7 @@
   const MUSIC_LOCAL_TEST_RADIUS=120;
   const MUSIC_ROUTE_WIDTH=25;
   const MUSIC_ROUTE_BUFFER=10;
+  const MUSIC_PRELOAD_AHEAD=150; // metres along the existing route, not a gameplay radius
   const MUSIC_STATIC_SECONDS=.43;
   const MUSIC_DUCK_FACTOR=.25;
   const MUSIC_DUCK_SECONDS=.2;
@@ -129,7 +130,7 @@
     deck=musicDecks.find(d=>d!==musicActive&&d!==musicIncoming&&d.id!=='background');
     if(deck)return deck;
     if(musicDecks.length>=3)return null;
-    const el=new Audio();el.preload='auto';el.loop=true;
+    const el=new Audio();el.preload='none';el.loop=true;
     deck={el,gain:null,id:null,playing:false};
     if(musicHasConsent())connectMusicDeck(deck);
     musicDecks.push(deck);return deck;
@@ -140,10 +141,22 @@
     if(!deck||deck.gain||!musicHasConsent())return;
     try{const ctx=ensureAudio();if(ctx){const source=ctx.createMediaElementSource(deck.el);deck.gain=ctx.createGain();deck.gain.gain.value=0;source.connect(deck.gain).connect(ctx.destination);deck.el.volume=1;}}catch(err){console.warn('Mission music gain unavailable',err);}
   }
+  function awaitingMusicChoice(){
+    return !IS_ADMIN&&state.onboarded&&state.nav==='radar'&&!state.missionOpen&&!state.elfPromptSeen&&!state.elfUnlocked;
+  }
   function warmBackgroundMusic(){
-    if(IS_ADMIN||(!state.audio&&(state.elfPromptSeen||state.elfUnlocked)))return null;
+    if(!musicHasConsent()&&!awaitingMusicChoice())return null;
     const retained=musicDecks.find(d=>d.id==='background');
-    return (retained||prepareMusicDeck('background'))?.el||null;
+    return (retained||prepareMusicDeck('background',musicHasConsent()?'auto':'metadata'))?.el||null;
+  }
+  // Removing src and resetting the media element requests cancellation of
+  // outstanding native downloads. Keep the element and its Web Audio connection
+  // so repeated preference changes cannot accumulate media source nodes.
+  function releaseMusicDeck(deck){
+    if(!deck||deck.id===null)return;
+    deckGain(deck,0);deck.el.pause();deck.el.preload='none';
+    deck.el.removeAttribute('src');deck.el.load();
+    deck.id=null;deck.playing=false;
   }
   function deckGain(deck,value,seconds=0){
     if(!deck)return;
@@ -155,34 +168,38 @@
   }
   function setMissionMusicGain(value,seconds=0){deckGain(musicActive,value,seconds);}
   function musicIsPlaying(){return !!musicActive&&!musicActive.el.paused;}
-  function prepareMusicDeck(id){
+  function prepareMusicDeck(id,preload='auto'){
     const deck=musicDeck(id);if(!deck)return null;
     if(deck.id!==id){
       deckGain(deck,0);deck.el.pause();deck.id=id;deck.playing=false;
-      deck.el.preload='auto';deck.el.loop=true;deck.el.src=MUSIC_TRACKS[id].src;
+      deck.el.preload=preload;deck.el.loop=true;deck.el.src=MUSIC_TRACKS[id].src;
       // Assigning src initiates native loading; do not call load() again on reuse.
-    }
+    }else if(deck.el.preload!==preload){deck.el.preload=preload;}
     return deck;
   }
   function nextMusicPreload(){
     if(!musicHasConsent()||musicIncoming)return;
     if(!musicDecks.some(d=>d.id==='background'))prepareMusicDeck('background');
     let id=null;
-    if(state.mode==='live'&&state.gpsEnabled!==false&&!localTestEnabled&&musicRouteFix){
-      if(musicRouteFinished)return;
-      const d=musicRouteFix.d;
-      const zone=installationMusicRoute().zones.find(z=>MUSIC_TRACKS[z.id]&&z.id!==musicZone&&z.start>d);
-      id=zone?.id;
+    if(state.mode==='live'&&state.gpsEnabled!==false&&!localTestEnabled){
+      // No speculative installation download before a usable route fix.
+      if(musicRouteFix&&!musicRouteFinished){
+        const d=musicRouteFix.d;
+        const zone=installationMusicRoute().zones.find(z=>MUSIC_TRACKS[z.id]&&z.id!==musicZone&&z.start>d);
+        if(zone&&zone.start-d<=MUSIC_PRELOAD_AHEAD)id=zone.id;
+      }
     }else{
       let i=normaliseRouteIndex(state.routeIndex);
       if(state.missionOpen===CHECKPOINTS[i]?.id)i=nextRouteIndex(i);
-      for(;i<CHECKPOINTS.length;i=nextRouteIndex(i)){
-        const cp=CHECKPOINTS[i];
-        if(MUSIC_TRACKS[cp.id]&&cp.id!==musicCurrent){id=cp.id;break;}
-      }
+      // Only the next actual checkpoint, not a soundtrack beyond a BGM-only stop.
+      const cp=CHECKPOINTS[i];
+      if(cp&&MUSIC_TRACKS[cp.id]&&cp.id!==musicCurrent)id=cp.id;
+    }
+    // No background downloads for installations that are no longer relevant.
+    for(const deck of musicDecks){
+      if(deck!==musicActive&&deck!==musicIncoming&&deck.id!=='background'&&deck.id!==id)releaseMusicDeck(deck);
     }
     if(!id||id===musicCurrent||id===musicRequested)return;
-    // The retained background deck is never repurposed for preloading.
     if(!musicDecks.some(d=>d.id===id))prepareMusicDeck(id);
   }
   function stopMusicStatic(){const n=musicStatic;musicStatic=null;if(n){try{n.stop();}catch{}try{n.disconnect();}catch{}}}
@@ -222,7 +239,15 @@
   }
   function syncMissionMusic(retry=false,restartComet=false,immediate=false){
     const id=musicDesired();
-    if(!id){musicVersion++;cancelMusicIncoming();if(musicActive){deckGain(musicActive,0);musicActive.el.pause();}musicActive=null;musicCurrent=null;musicRequested=null;return;}
+    if(!id){
+      musicVersion++;cancelMusicIncoming();musicActive=null;musicCurrent=null;musicRequested=null;
+      for(const deck of musicDecks){
+        // Preserve the metadata-only warmup during repeated onboarding renders.
+        if(awaitingMusicChoice()&&deck.id==='background'&&deck.el.preload==='metadata')continue;
+        releaseMusicDeck(deck);
+      }
+      return;
+    }
     if(retry){try{ensureAudio();}catch{}}
     if(musicRequested!==id){musicRequested=id;musicVersion++;cancelMusicIncoming();}
     if(musicActive&&musicCurrent===id){
