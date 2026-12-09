@@ -143,6 +143,7 @@
 
   function render(){
     if(IS_ADMIN){ renderAdmin(); return; }
+    refreshMissionImagePreloads();
     if(cleanupMission){ cleanupMission(); cleanupMission=null; }
     stopStatic();
     stopMc00Scan();

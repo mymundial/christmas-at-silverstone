@@ -259,6 +259,7 @@
   }
 
   function updateRadarLive(){
+    refreshMissionImagePreloads();
     if(IS_ADMIN||state.nav!=='radar'||state.missionOpen) return;
     updateCommsBadge();
     const cp=current(); const cfg=activeConfig(cp);

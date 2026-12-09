@@ -109,11 +109,11 @@
   };
 
   const SLEIGH_STAGES = [
-    {stage:1,trigger:null,name:'Grounded',asset:'./assets/sleigh-stage-1.webp?v=c9f29984986906781315',milestone:'Initial State',next:'Power Pulse',copy:'Santa-1 remains grounded while Mission Control restores the systems needed to begin the physical rebuild.'},
-    {stage:2,trigger:'power',name:'Power Restored',asset:'./assets/sleigh-stage-2.webp?v=1d886c15d8ad41ac8f3e',milestone:'Power Pulse',next:'Jingle Beams',copy:'Power Pulse has stabilised the recovered energy. Santa-1 is now visibly rebuilding as the remaining flight systems come back online.'},
-    {stage:3,trigger:'jingle',name:'Guidance Restored',asset:'./assets/sleigh-stage-3.webp?v=e5484a0da007810ea087',milestone:'Jingle Beams',next:'Aurora Apex',copy:'Jingle Beams has restored guidance. The sleigh rebuild has advanced and Santa-1 is now waiting for a confirmed navigation route.'},
-    {stage:4,trigger:'aurora',name:'Ready for Launch Clearance',asset:'./assets/sleigh-stage-4.webp?v=4551155ad15237c1e41c',milestone:'Aurora Apex',next:'Lapland Launch',copy:'Aurora Apex has restored navigation and confirmed the route home. Santa-1 is rebuilt and ready for final launch clearance.'},
-    {stage:5,trigger:'lapland',name:'Launch Cleared',asset:'./assets/sleigh-stage-5.webp?v=25395113daec6a6dffa7',milestone:'Lapland Launch',next:'Northern Flight',copy:'Final launch verification is complete. Santa-1 is cleared for departure and awaiting the Northern Flight authorisation.'}
+    {stage:1,trigger:null,name:'Grounded',asset:'./assets/sleigh-stage-1.webp?v=8ef89abcce23b60a1605',milestone:'Initial State',next:'Power Pulse',copy:'Santa-1 remains grounded while Mission Control restores the systems needed to begin the physical rebuild.'},
+    {stage:2,trigger:'power',name:'Power Restored',asset:'./assets/sleigh-stage-2.webp?v=bea0209c8672dc93c68b',milestone:'Power Pulse',next:'Jingle Beams',copy:'Power Pulse has stabilised the recovered energy. Santa-1 is now visibly rebuilding as the remaining flight systems come back online.'},
+    {stage:3,trigger:'jingle',name:'Guidance Restored',asset:'./assets/sleigh-stage-3.webp?v=ec99a485102434ac67e5',milestone:'Jingle Beams',next:'Aurora Apex',copy:'Jingle Beams has restored guidance. The sleigh rebuild has advanced and Santa-1 is now waiting for a confirmed navigation route.'},
+    {stage:4,trigger:'aurora',name:'Ready for Launch Clearance',asset:'./assets/sleigh-stage-4.webp?v=bd49deb5969f46929255',milestone:'Aurora Apex',next:'Lapland Launch',copy:'Aurora Apex has restored navigation and confirmed the route home. Santa-1 is rebuilt and ready for final launch clearance.'},
+    {stage:5,trigger:'lapland',name:'Launch Cleared',asset:'./assets/sleigh-stage-5.webp?v=ec155b71e3e32f9f8240',milestone:'Lapland Launch',next:'Northern Flight',copy:'Final launch verification is complete. Santa-1 is cleared for departure and awaiting the Northern Flight authorisation.'}
   ];
 
   const defaults = {
@@ -1210,6 +1210,7 @@
 
   function render(){
     if(IS_ADMIN){ renderAdmin(); return; }
+    refreshMissionImagePreloads();
     if(cleanupMission){ cleanupMission(); cleanupMission=null; }
     stopStatic();
     stopMc00Scan();
@@ -1282,7 +1283,7 @@
         systemStatusEntry('core'),
         systemStatusEntry('navigation')
       ];
-      return `<section class="onboard with-masthead setup-page mc00-page">${setupHeader}<div class="onboard-card panel mc00-card" data-mc00-mode="${step}"><div class="mc00-copy"><h1>System Diagnostics</h1><p class="support-copy">Santa-1 Sleigh Recovery</p></div><div class="mc00-visual-wrap"><div class="mc00-sleigh-frame"><div class="sleigh-visual sleigh-stage-1 mc00-sleigh-visual" role="img" aria-label="Santa-1 sleigh system diagnostics visual"><div class="sleigh-glow" aria-hidden="true"></div><img class="sleigh-art" src="./assets/sleigh-stage-1.webp?v=c9f29984986906781315" alt="" aria-hidden="true" fetchpriority="high"><div class="mc00-scan-beam" aria-hidden="true"></div></div></div></div>${systemStatusBank(systems,'mc00-system-bank','mc00')}<div class="mc00-progress-row"><div class="mc00-progress" role="progressbar" aria-label="System diagnostics progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="mc00ProgressFill"></span></div><strong id="mc00ProgressValue">0%</strong></div><div class="mc00-complete-popup panel" id="mc00CompleteBlock" hidden><div class="mc00-complete-icon" aria-hidden="true"><span class="checkmark-icon checkmark-icon--large"></span></div><h2>Scan Complete</h2><button class="btn primary wide" id="mc00Continue" data-mc00-continue="${step}">Continue</button></div></div></section>`;
+      return `<section class="onboard with-masthead setup-page mc00-page">${setupHeader}<div class="onboard-card panel mc00-card" data-mc00-mode="${step}"><div class="mc00-copy"><h1>System Diagnostics</h1><p class="support-copy">Santa-1 Sleigh Recovery</p></div><div class="mc00-visual-wrap"><div class="mc00-sleigh-frame"><div class="sleigh-visual sleigh-stage-1 mc00-sleigh-visual" role="img" aria-label="Santa-1 sleigh system diagnostics visual"><div class="sleigh-glow" aria-hidden="true"></div><img class="sleigh-art" src="./assets/sleigh-stage-1.webp?v=8ef89abcce23b60a1605" alt="" aria-hidden="true" fetchpriority="high"><div class="mc00-scan-beam" aria-hidden="true"></div></div></div></div>${systemStatusBank(systems,'mc00-system-bank','mc00')}<div class="mc00-progress-row"><div class="mc00-progress" role="progressbar" aria-label="System diagnostics progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="mc00ProgressFill"></span></div><strong id="mc00ProgressValue">0%</strong></div><div class="mc00-complete-popup panel" id="mc00CompleteBlock" hidden><div class="mc00-complete-icon" aria-hidden="true"><span class="checkmark-icon checkmark-icon--large"></span></div><h2>Scan Complete</h2><button class="btn primary wide" id="mc00Continue" data-mc00-continue="${step}">Continue</button></div></div></section>`;
     }
     if(step==='brief') return `<section class="onboard with-masthead setup-page briefing-page">${setupHeader}<div class="briefing-welcome">
       <p class="briefing-welcome-kicker">CALLING ALL ELVES!</p>
@@ -1333,7 +1334,7 @@
         <div class="elf-onboard-progress" aria-label="Onboarding step 3 of 4"><i class="complete"></i><i class="complete"></i><i class="active"></i><i></i></div>
         <h1 class="elf-onboard-title"><span>TURN UP THE</span><span>CHRISTMAS MAGIC!</span></h1>
         <div class="elf-onboard-art" aria-label="Christmas bell">
-          <div class="elf-onboard-portrait"><img src="./assets/mission-audio-bell.webp?v=bdc47d4b7faccff40b05" alt=""></div>
+          <div class="elf-onboard-portrait"><img src="./assets/mission-audio-bell.webp?v=b17ffb1a9fdaab0aa6f1" alt=""></div>
         </div>
         <p class="elf-onboard-description">Enable audio to hear mission transmissions, music and sound effects as you travel around Silverstone.</p>
         <button type="button" class="btn primary wide elf-onboard-primary" data-elf-onboard="enable"><span>ENABLE AUDIO</span></button>
@@ -2657,6 +2658,7 @@
   }
 
   function updateRadarLive(){
+    refreshMissionImagePreloads();
     if(IS_ADMIN||state.nav!=='radar'||state.missionOpen) return;
     updateCommsBadge();
     const cp=current(); const cfg=activeConfig(cp);
@@ -5429,7 +5431,7 @@
     let discoLastFrame=-1;
     const discoSprite=new Image();
     discoSprite.decoding='async';
-    discoSprite.src='./assets/disco-ball-sprite.webp?v=aa679e2b696da1478777';
+    discoSprite.src='./assets/disco-ball-sprite.webp?v=4668d3163d08ac6319d6';
     const drawDiscoFrame=frame=>{
       if(!(discoVisual instanceof HTMLCanvasElement)||!discoSprite.complete||!discoSprite.naturalWidth)return;
       const ctx=discoVisual.getContext('2d');
@@ -5805,131 +5807,173 @@
     });
   }
 
-  // Warm all referenced guest artwork during onboarding, without blocking render or audio.
-  // Keep the retired service worker retired; use the browser's ordinary image cache.
-  const missionImagePreloads = [
-    "./assets/brand/christmas-at-silverstone-master-light.svg?v=cb73455d8e23172b46b9",
-    "./assets/mission-briefing-santa.webp?v=35281f5265d02f241afa",
-    "./assets/location-circuit-official-guide.webp?v=bfa8561d35ce03c1980c",
-    "./assets/north-pole-flag-brand.webp?v=586af605b60b46089041",
-    "./assets/mission-audio-bell.webp?v=bdc47d4b7faccff40b05",
-    "./assets/sleigh-stage-1.webp?v=c9f29984986906781315",
-    "./assets/radar-bezel.webp?v=d7e55c67f89a114f3834",
-    "./assets/f1-circuit.svg?v=fe94f1c07d497bdc8a79",
-    "./assets/f1-circuit-red-keyline.svg?v=bb53380ef2d50028c942",
-    "./assets/pit-crew-santa-helmet-guide.png?v=d91acb2eed118fba7f50",
-    "./assets/nav-sleigh.svg?v=c9e90064f447441fbb10",
-    "./assets/checkmark-icon.svg?v=2f35394f49716cdc72ae",
-    "./assets/silverstone-s-mark.webp?v=7698a9d3cdb8a7c5a432",
-    "./assets/mission-briefing-icon.svg?v=fb5ebb3be2a60b2abee4",
-    "./assets/radar-setup-icon.svg?v=4aee56f1bfe79a39d272",
-    "./assets/radio-setting-icon.svg?v=c3735958a77674ccb7e1",
-    "./assets/system-circuitry.svg?v=d3c56aebf5e9d3c7f65d",
-    "./assets/system-comms.svg?v=274ce2f25230afb2fe38",
-    "./assets/system-control.svg?v=04217f8e979a98a9377e",
-    "./assets/system-core.svg?v=134c725afb93f749bb92",
-    "./assets/system-diagnostic.svg?v=d86de0fef1acaa96710d",
-    "./assets/system-guidance.svg?v=94bc8e998a8c63d224b6",
-    "./assets/system-navigation.svg?v=690c9b688224ca51244f",
-    "./assets/system-power.svg?v=6584687ab931748cf6fc",
-    "./assets/system-propulsion.svg?v=20d1eb1d51c149c61dc8",
-    "./assets/system-response.svg?v=06805329045d8568db43",
-    "./assets/north-pole-brand-sleigh.webp?v=7e8fe2e7b520cb176cfa",
-    "./assets/care-bears-heart-red.webp?v=6cac7e60cf1a59ec70d4",
-    "./assets/audi-rings-2026.webp?v=faa3b21120def041cdf3",
-    "./assets/aurora-ring-active.webp?v=d5da62d110bd91bb4810",
-    "./assets/aurora-ring-inner.webp?v=53a530e3779c79c0c871",
-    "./assets/aurora-ring-middle.webp?v=53a530e3779c79c0c871",
-    "./assets/aurora-ring-outer.webp?v=53a530e3779c79c0c871",
-    "./assets/aurora-sky.webp?v=b2a1a47816cbc620d26a",
-    "./assets/care-bears-logo.png?v=9c8a7c66685a1ac46cfb",
-    "./assets/care-bears-snowflake-1.webp?v=0973d876ef86f41bb220",
-    "./assets/care-bears-snowflake-2.webp?v=0973d876ef86f41bb220",
-    "./assets/care-bears-snowflake-3.webp?v=0973d876ef86f41bb220",
-    "./assets/care-bears-snowflake-4.webp?v=0973d876ef86f41bb220",
-    "./assets/mc02-control-mid-ring.svg?v=9a51337053da654d8a03",
-    "./assets/mc02-response-arrow.svg?v=167e3d1161564350a94f",
-    "./assets/mc02-response-cones.svg?v=134ba6634f333005bc83",
-    "./assets/mc02-stability-front-car.svg?v=58439f518707205dd1a2",
-    "./assets/mc02-stability-headlights.svg?v=de8b5825344ec3f9d195",
-    "./assets/mc02-traction-car.svg?v=e5ab1ae6b33d9a2f32dc",
-    "./assets/mc02-traction-skids.svg?v=fd59826e4d75354341c0",
-    "./assets/parc-ferme-aero.webp?v=8a2e2e9e8e326116cb3a",
-    "./assets/parc-ferme-control.webp?v=042662babdf51692876d",
-    "./assets/parc-ferme-power.webp?v=b1090f35525780368cf4",
-    "./assets/parc-ferme-response.webp?v=15e9d9e27c67dc12efb8",
-    "./assets/parc-ferme-stability.webp?v=e8328c33d2af43f88510",
-    "./assets/parc-ferme-traction.webp?v=2fb15a7a7fcceae1f55b",
-    "./assets/power-car.webp?v=cc24cc02e7dfac34a780",
-    "./assets/power-grass.webp?v=90584e742c0ea7f60c05",
-    "./assets/power-road.webp?v=abc3aca66c936169cf2d",
-    "./assets/power-sky.webp?v=ff1199bbff79e6037968",
-    "./assets/reindeer-racing-line-f1-up.webp?v=2e58232b066721aabb0d",
-    "./assets/relay-receiver-hi-spec-green.svg?v=18e790188ff9d34e97ea",
-    "./assets/relay-receiver-hi-spec.svg?v=fda4dab2c4bd51f9d2fa",
-    "./assets/relay-transmitter-icon.svg?v=0a89064f049cc343f0c3",
-    "./assets/sleigh-stage-2.webp?v=1d886c15d8ad41ac8f3e",
-    "./assets/sleigh-stage-3.webp?v=e5484a0da007810ea087",
-    "./assets/sleigh-stage-4.webp?v=4551155ad15237c1e41c",
-    "./assets/sleigh-stage-5.webp?v=25395113daec6a6dffa7",
-    "./assets/escapade-logo.png?v=2644ff060ae4151fa091",
-    "./assets/lando-gantry.webp?v=a85cdf21f47a2d4dce97",
-    "./assets/disco-ball-sprite.webp?v=aa679e2b696da1478777",
-    "./assets/las-vegas-logo-white.svg?v=b1ea655ca87c3aeb80f0",
-    "./assets/north-star-brand-guide.webp?v=4e62ed758f1d90cd5f7f",
-    "./assets/brand/christmas-at-silverstone-compact-dark.svg?v=e833b52a0ff3f8406764",
-    "./assets/brand/christmas-at-silverstone-compact-light.svg?v=da06d225fde2ff5a0697",
-    "./assets/brand/christmas-at-silverstone-master-dark.svg?v=0aa81252fe218cda3d4f",
-    "./assets/brand/christmas-at-silverstone-secondary-dark.svg?v=3880c7bcc5544509d5ab",
-    "./assets/brand/christmas-at-silverstone-secondary-light.svg?v=c9acbde4d0f19182be22",
-    "./assets/hi-spec-design.svg?v=451083c9c36870b9bea4",
-    "./assets/video-play-triangle-white.svg?v=bface4ce03a1d5786487",
-    "./assets/video-play-white.svg?v=9a0b9768072d6246872b",
-    "./assets/video-play.svg?v=38077caa95dfcb5c2ad7",
-  ];
+  // Progressive guest artwork warming. Never gate rendering or change audio playback.
+  // Literal URLs keep the production content-versioner aligned with rendered assets.
+  const missionImageGroups = {
+    'brief': [
+      "./assets/brand/christmas-at-silverstone-master-light.svg?v=cb73455d8e23172b46b9",
+      "./assets/mission-briefing-santa.webp?v=35281f5265d02f241afa",
+      "./assets/location-circuit-official-guide.webp?v=bfa8561d35ce03c1980c",
+      "./assets/north-pole-flag-brand.webp?v=586af605b60b46089041",
+      "./assets/mission-audio-bell.webp?v=b17ffb1a9fdaab0aa6f1",
+    ],
+    'common': [
+      "./assets/radar-bezel.webp?v=d7e55c67f89a114f3834",
+      "./assets/f1-circuit.svg?v=fe94f1c07d497bdc8a79",
+      "./assets/f1-circuit-red-keyline.svg?v=bb53380ef2d50028c942",
+      "./assets/pit-crew-santa-helmet-guide.png?v=d91acb2eed118fba7f50",
+      "./assets/nav-sleigh.svg?v=c9e90064f447441fbb10",
+      "./assets/checkmark-icon.svg?v=2f35394f49716cdc72ae",
+      "./assets/silverstone-s-mark.webp?v=7698a9d3cdb8a7c5a432",
+      "./assets/radar-setup-icon.svg?v=4aee56f1bfe79a39d272",
+      "./assets/radio-setting-icon.svg?v=c3735958a77674ccb7e1",
+      "./assets/system-circuitry.svg?v=d3c56aebf5e9d3c7f65d",
+      "./assets/system-comms.svg?v=274ce2f25230afb2fe38",
+      "./assets/system-control.svg?v=04217f8e979a98a9377e",
+      "./assets/system-core.svg?v=134c725afb93f749bb92",
+      "./assets/system-diagnostic.svg?v=d86de0fef1acaa96710d",
+      "./assets/system-guidance.svg?v=94bc8e998a8c63d224b6",
+      "./assets/system-navigation.svg?v=690c9b688224ca51244f",
+      "./assets/system-power.svg?v=6584687ab931748cf6fc",
+      "./assets/system-propulsion.svg?v=20d1eb1d51c149c61dc8",
+      "./assets/system-response.svg?v=06805329045d8568db43",
+      "./assets/north-pole-brand-sleigh.webp?v=7e8fe2e7b520cb176cfa",
+      "./assets/care-bears-heart-red.webp?v=6cac7e60cf1a59ec70d4",
+      "./assets/sleigh-stage-1.webp?v=8ef89abcce23b60a1605",
+    ],
+    'entry': [
+    ],
+    'velocity': [
+      "./assets/audi-rings-2026.webp?v=faa3b21120def041cdf3",
+      "./assets/mc02-control-mid-ring.svg?v=9a51337053da654d8a03",
+      "./assets/mc02-response-arrow.svg?v=167e3d1161564350a94f",
+      "./assets/mc02-response-cones.svg?v=134ba6634f333005bc83",
+      "./assets/mc02-stability-front-car.svg?v=58439f518707205dd1a2",
+      "./assets/mc02-stability-headlights.svg?v=de8b5825344ec3f9d195",
+      "./assets/mc02-traction-car.svg?v=e5ab1ae6b33d9a2f32dc",
+      "./assets/mc02-traction-skids.svg?v=fd59826e4d75354341c0",
+      "./assets/parc-ferme-aero.webp?v=8a2e2e9e8e326116cb3a",
+      "./assets/parc-ferme-control.webp?v=042662babdf51692876d",
+      "./assets/parc-ferme-power.webp?v=b1090f35525780368cf4",
+      "./assets/parc-ferme-response.webp?v=15e9d9e27c67dc12efb8",
+      "./assets/parc-ferme-stability.webp?v=e8328c33d2af43f88510",
+      "./assets/parc-ferme-traction.webp?v=2fb15a7a7fcceae1f55b",
+    ],
+    'luffield': [
+      "./assets/relay-receiver-hi-spec-green.svg?v=18e790188ff9d34e97ea",
+      "./assets/relay-receiver-hi-spec.svg?v=fda4dab2c4bd51f9d2fa",
+      "./assets/relay-transmitter-icon.svg?v=0a89064f049cc343f0c3",
+      "./assets/hi-spec-design.svg?v=451083c9c36870b9bea4",
+    ],
+    'power': [
+      "./assets/power-grass.webp?v=90584e742c0ea7f60c05",
+      "./assets/power-road.webp?v=79a06775a10064af9100",
+      "./assets/power-sky.webp?v=302dc668546aa85390ad",
+      "./assets/reindeer-racing-line-f1-up.webp?v=2e58232b066721aabb0d",
+      "./assets/sleigh-stage-2.webp?v=bea0209c8672dc93c68b",
+    ],
+    'spirit': [
+      "./assets/care-bears-snowflake-1.webp?v=0973d876ef86f41bb220",
+      "./assets/care-bears-snowflake-2.webp?v=0973d876ef86f41bb220",
+      "./assets/care-bears-snowflake-3.webp?v=0973d876ef86f41bb220",
+      "./assets/care-bears-snowflake-4.webp?v=0973d876ef86f41bb220",
+    ],
+    'escapade': [
+    ],
+    'comet': [
+    ],
+    'jingle': [
+      "./assets/video-play.svg?v=38077caa95dfcb5c2ad7",
+      "./assets/video-play-white.svg?v=9a0b9768072d6246872b",
+      "./assets/video-play-triangle-white.svg?v=bface4ce03a1d5786487",
+      "./assets/sleigh-stage-3.webp?v=ec99a485102434ac67e5",
+    ],
+    'lando': [
+      "./assets/lando-gantry.webp?v=a85cdf21f47a2d4dce97",
+    ],
+    'aurora': [
+      "./assets/aurora-ring-active.webp?v=d5da62d110bd91bb4810",
+      "./assets/aurora-ring-inner.webp?v=53a530e3779c79c0c871",
+      "./assets/aurora-ring-middle.webp?v=53a530e3779c79c0c871",
+      "./assets/aurora-ring-outer.webp?v=53a530e3779c79c0c871",
+      "./assets/aurora-sky.webp?v=b2a1a47816cbc620d26a",
+      "./assets/north-star-brand-guide.webp?v=4e62ed758f1d90cd5f7f",
+      "./assets/sleigh-stage-4.webp?v=bd49deb5969f46929255",
+    ],
+    'lapland': [
+      "./assets/disco-ball-sprite.webp?v=4668d3163d08ac6319d6",
+      "./assets/sleigh-stage-5.webp?v=ec155b71e3e32f9f8240",
+    ],
+    'northern': [
+    ],
+    'elf-radio': [
+      "./assets/radio-setting-icon.svg?v=c3735958a77674ccb7e1",
+    ],
+  };
+  const imagePreloadState={desired:[],pending:new Map(),attempts:new Map(),done:new Set(),recent:[],scheduled:false,ready:false};
+  function desiredMissionImages(){
+    const groups=['brief'];
+    // A guest who leaves on the opening screen need not load the circuit or games.
+    if(!state.onboarded&&(!state.bootDone||state.bootDone==='brief')) return missionImageGroups.brief.slice();
+    groups.push('common');
+    if(state.missionOpen) groups.push(state.missionOpen);
+    // During an open mission, count two *upcoming* route checkpoints, not the open one.
+    // If GPS has advanced meanwhile, start at the new target; replays do not rewind it.
+    let index=normaliseProgressRouteIndex(state.routeIndex,state.completed);
+    if(CHECKPOINTS[index]?.id===state.missionOpen) index=nextRouteIndex(index);
+    for(let count=0;count<2&&index<CHECKPOINTS.length;count++){
+      groups.push(CHECKPOINTS[index].id);
+      index=normaliseProgressRouteIndex(nextRouteIndex(index),state.completed);
+    }
+    return [...new Set(groups.flatMap(key=>missionImageGroups[key]||[]))];
+  }
+  function refreshMissionImagePreloads(){
+    if(IS_ADMIN)return;
+    const q=imagePreloadState;
+    q.desired=desiredMissionImages();
+    scheduleMissionImagePump();
+  }
+  function scheduleMissionImagePump(){
+    const q=imagePreloadState;
+    if(!q.ready||q.scheduled||q.pending.size>=2||!q.desired.some(src=>!q.done.has(src)&&!q.pending.has(src)&&(q.attempts.get(src)||0)<2))return;
+    q.scheduled=true;
+    const run=()=>{q.scheduled=false;pumpMissionImages();};
+    if('requestIdleCallback' in window)window.requestIdleCallback(run,{timeout:1000});
+    else window.setTimeout(run,50);
+  }
+  function pumpMissionImages(){
+    const q=imagePreloadState;
+    // Recompute from the latest state: queued artwork for passed checkpoints is dropped.
+    // In-flight images are allowed to finish to avoid duplicate requests on rapid navigation.
+    while(q.pending.size<2){
+      const src=q.desired.find(src=>!q.done.has(src)&&!q.pending.has(src)&&(q.attempts.get(src)||0)<2);
+      if(!src)break;
+      q.attempts.set(src,(q.attempts.get(src)||0)+1);
+      const img=new Image();
+      q.pending.set(src,img);
+      img.decoding='async';
+      if('fetchPriority' in img)img.fetchPriority='low';
+      let finished=false;
+      const finish=ok=>{
+        if(finished)return;
+        finished=true;
+        img.onload=img.onerror=null;
+        q.pending.delete(src);
+        if(ok){q.done.add(src);q.recent.push(img);if(q.recent.length>6)q.recent.shift();}
+        scheduleMissionImagePump();
+      };
+      img.onload=()=>{
+        if(typeof img.decode==='function')Promise.resolve().then(()=>img.decode()).then(()=>finish(true),()=>finish(true));
+        else finish(true);
+      };
+      img.onerror=()=>finish(false);
+      img.src=src;
+    }
+  }
   function warmMissionImages(backgroundAudio){
-    const queue=missionImagePreloads.map(src=>({src,attempt:0}));
-    const pending=new Set();
-    const recent=[]; // Bound retained Image objects; decoded images can be large on mobile.
-    const maxConcurrent=2;
-    function schedule(){
-      if('requestIdleCallback' in window) window.requestIdleCallback(pump,{timeout:1000});
-      else window.setTimeout(pump,50);
-    }
-    function pump(){
-      while(queue.length&&pending.size<maxConcurrent){
-        const job=queue.shift();
-        const img=new Image();
-        pending.add(img);
-        img.decoding='async';
-        // First onboarding assets have explicit high-priority HTML preloads.
-        if('fetchPriority' in img) img.fetchPriority='low';
-        let finished=false;
-        const finish=ok=>{
-          if(finished)return;
-          finished=true;
-          img.onload=img.onerror=null;
-          pending.delete(img);
-          if(ok){
-            recent.push(img);
-            if(recent.length>6)recent.shift();
-          }else if(job.attempt===0){
-            queue.push({src:job.src,attempt:1});
-          }
-          if(queue.length)schedule();
-        };
-        img.onload=()=>{
-          // Decode if available; a decode failure must not stall remaining downloads.
-          if(typeof img.decode==='function'){
-            Promise.resolve().then(()=>img.decode()).then(()=>finish(true),()=>finish(true));
-          }else finish(true);
-        };
-        img.onerror=()=>finish(false);
-        img.src=job.src;
-      }
-    }
-    // Give BGM initial buffering a head start, without waiting indefinitely
-    // on mobile browsers that ignore audio preload before interaction.
+    const q=imagePreloadState;
+    const start=()=>{q.ready=true;refreshMissionImagePreloads();};
+    // Preserve the existing bounded initial BGM head start without changing music state.
     if(backgroundAudio&&backgroundAudio.readyState<3){
       let released=false;
       const release=()=>{
@@ -5937,12 +5981,12 @@
         released=true;clearTimeout(deadline);
         backgroundAudio.removeEventListener('canplay',release);
         backgroundAudio.removeEventListener('error',release);
-        schedule();
+        start();
       };
       const deadline=setTimeout(release,1500);
       backgroundAudio.addEventListener('canplay',release);
       backgroundAudio.addEventListener('error',release);
-    }else schedule();
+    }else start();
   }
 
   if(IS_ADMIN){renderAdmin();}
