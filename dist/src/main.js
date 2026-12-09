@@ -383,7 +383,7 @@
   function stopSantaTransmission(restoreRadio=true){
     try{santaTransmissionCleanup?.();}catch{}
     santaTransmissionCleanup=null;
-    if(santaCommsEl){try{santaCommsEl.pause();santaCommsEl.currentTime=0;}catch{}}
+    if(santaCommsEl){try{stopNarrativeVoice(santaCommsEl);santaCommsEl.currentTime=0;}catch{}}
     stopStatic();
     if(restoreRadio&&elfAudioEl&&state.elfAudioOn){rampElementVolume(elfAudioEl,1,320);}
   }
@@ -436,8 +436,8 @@
   function checkpointIndex(id){ return CHECKPOINTS.findIndex(c=>c.id===id); }
   function toast(msg){ if(!toastEl) return; toastEl.textContent=msg; toastEl.classList.add('show'); setTimeout(()=>toastEl.classList.remove('show'),1800); }
   function haptic(pattern=30){ try{navigator.vibrate?.(pattern)}catch{} }
-  function ensureAudio(){
-    if(!state.audio) return null;
+  function ensureAudio(narrative=false){
+    if(!state.audio&&!narrative) return null;
     if(!audioCtx){const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return null;audioCtx=new AudioContextClass();}
     if(audioCtx.state==='suspended'||audioCtx.state==='interrupted') audioCtx.resume().catch(()=>{});
     return audioCtx;
@@ -447,16 +447,53 @@
     const o=ctx.createOscillator(), g=ctx.createGain();
     o.type='sine';o.frequency.value=freq;g.gain.value=vol*.3;o.connect(g).connect(ctx.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+dur);o.stop(ctx.currentTime+dur);return ()=>{try{o.stop();}catch{}};
   }
-  function startStatic(level=.08){
-    stopStatic(); const ctx=ensureAudio(); if(!ctx) return;
+  function startStatic(level=.08,narrative=false){
+    stopStatic(); const ctx=ensureAudio(narrative); if(!ctx) return;
     const buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate); const data=buffer.getChannelData(0);
     for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
+    narrativeStaticActive=narrative;
     noiseNode=ctx.createBufferSource(); noiseGain=ctx.createGain(); noiseGain.gain.value=level*.3;
     const filter=ctx.createBiquadFilter(); filter.type='bandpass';filter.frequency.value=1900;filter.Q.value=.65;
     noiseNode.buffer=buffer;noiseNode.loop=true;noiseNode.connect(filter).connect(noiseGain).connect(ctx.destination);noiseNode.start();
   }
   function setStatic(level){ if(noiseGain && audioCtx) noiseGain.gain.setTargetAtTime(level*.3,audioCtx.currentTime,.05); }
-  function stopStatic(){ try{noiseNode?.stop()}catch{} noiseNode=null;noiseGain=null; }
+  let narrativeStaticActive=false;
+  function stopStatic(){ try{noiseNode?.stop()}catch{} noiseNode=null;noiseGain=null;narrativeStaticActive=false; }
+  // Only the three voice clips may use this path. No muted media priming.
+  const narrativeBuffers=new Map(), narrativeRuns=new WeakMap();
+  function prepareNarrativeVoice(el){
+    if(state.audio||!el||!audioCtx)return;
+    const url=el.src;
+    if(!narrativeBuffers.has(url)){
+      const ctx=audioCtx;
+      const job=fetch(url).then(r=>{if(!r.ok)throw Error('Voice download failed');return r.arrayBuffer();})
+        .then(bytes=>ctx.decodeAudioData(bytes)).catch(()=>{narrativeBuffers.delete(url);return null;});
+      narrativeBuffers.set(url,job);
+    }
+  }
+  function stopNarrativeVoice(el){
+    if(!el)return;
+    const run=narrativeRuns.get(el);narrativeRuns.delete(el);
+    if(run?.source){run.source.onended=null;try{run.source.stop();}catch{}try{run.source.disconnect();run.gain.disconnect();}catch{}}
+    el.pause();
+  }
+  function playNarrativeVoice(el){
+    stopNarrativeVoice(el);
+    if(state.audio)return el.play();
+    const ctx=ensureAudio(true);
+    if(!ctx)return el.play();
+    prepareNarrativeVoice(el);
+    const run={source:null,gain:null};narrativeRuns.set(el,run);
+    return Promise.resolve(narrativeBuffers.get(el.src)).then(buffer=>{
+      if(narrativeRuns.get(el)!==run)return;
+      if(!buffer||ctx.state!=='running')return el.play();
+      const source=ctx.createBufferSource(),gain=ctx.createGain();
+      run.source=source;run.gain=gain;source.buffer=buffer;gain.gain.value=el.volume;
+      source.connect(gain).connect(ctx.destination);
+      source.onended=()=>{if(narrativeRuns.get(el)!==run)return;narrativeRuns.delete(el);source.disconnect();gain.disconnect();el.onended?.();};
+      source.start();
+    });
+  }
   // One music channel for the whole guest experience. Add approved tracks here.
   // These radii never participate in checkpoint detection or mission unlocking.
   const MUSIC_LOCAL_TEST_RADIUS=120;
@@ -1770,8 +1807,8 @@
       const on=b.dataset.elfOnboard==='enable';
       state.audio=on;
       state.elfPromptSeen=true;save();
-      if(on){try{ensureAudio();ping(660,.08,.025);}catch{}}
-      else stopStatic();
+      try{ensureAudio(true);if(on)ping(660,.08,.025);}catch{}
+      if(!on)stopStatic();
       syncMissionMusic(true,false,on);
       render();
     }));
@@ -1801,7 +1838,7 @@
       set({bootDone:b.dataset.onboard});
     }));
     document.querySelectorAll('[data-mc00-continue]').forEach(b=>b.addEventListener('click',()=>continueMc00Sequence(b.dataset.mc00Continue)));
-    document.querySelectorAll('[data-audio]').forEach(b=>b.addEventListener('click',()=>{const on=b.dataset.audio==='on';set({audio:on,bootDone:'location'});if(on){ensureAudio();ping(660,.1,.03);}}));
+    document.querySelectorAll('[data-audio]').forEach(b=>b.addEventListener('click',()=>{const on=b.dataset.audio==='on';set({audio:on,bootDone:'location'});ensureAudio(true);if(on){ping(660,.1,.03);}}));
     document.querySelectorAll('[data-location]').forEach(b=>b.addEventListener('click',()=>{
       if(b.dataset.location==='demo'){startDemoExperience();return;}
       startLiveExperience();
@@ -1822,9 +1859,9 @@
 
   function toggleMissionAudioSetting(){
     const on=!state.audio;
-    state.audio=on;save();syncMissionMusic(true);render();
+    state.audio=on;save();syncMissionMusic(true);if(!state.missionOpen)render();
     if(on){ensureAudio();ping(660,.08,.025);toast('Mission Audio on.');}
-    else{stopStatic();if(northernFlybyAudio&&!northernFlybyAudio.paused){try{northernFlybyAudio.pause();northernFlybyAudio.onended?.();}catch{}}toast('Mission Audio off.');}
+    else{if(!narrativeStaticActive)stopStatic();if(northernFlybyAudio&&!northernFlybyAudio.paused){try{northernFlybyAudio.pause();northernFlybyAudio.onended?.();}catch{}}toast('Mission Audio off.');}
   }
 
   function openElfTuner(){
@@ -1850,6 +1887,7 @@
       triggerCircuitEntry();
       return;
     }
+    if(['luffield','lapland','northern'].includes(id)){try{ensureAudio(true);}catch{}}
     if(state.audio&&(id==='comet'||id==='lapland')) beginMissionAudioRadioOverride(id);
     ping(780,.06,.04);haptic(25);
     set({missionOpen:id,missionReturnNav:state.nav});
@@ -3199,7 +3237,7 @@
     let finalHandoffRaf=0,incomingTimer=0;
     const FINAL_HANDOFF_MS=1400; // Visible carrier: LINK 04 -> RADIO.
     const santa=getSantaCommsAudio();
-    try{santa.load();}catch{}
+    try{santa.load();prepareNarrativeVoice(santa);}catch{}
     const routeSvg=document.querySelector('.relay-route');
     const relayNetwork=document.getElementById('relayNetwork');
     const carrierPackets=[...document.querySelectorAll('[data-carrier]')];
@@ -3343,25 +3381,25 @@
       // station underneath rather than stopping/restarting the live stream.
       if(radioWasOn) stopDuck=rampElementVolume(elfAudioEl,0,420);
       pauseMusicForNarrative('relay-santa');
-      if(state.audio) startStatic(.05);
+      startStatic(.05,true);
       let introStatic=null,santaDelay=null,fallback=null,tailTimer=null,finished=false;
       const finish=()=>{
         if(finished)return;finished=true;
         clearTimeout(introStatic);clearTimeout(santaDelay);clearTimeout(fallback);clearTimeout(tailTimer);stopStatic();
-        try{santa.pause();santa.onended=null;santa.onerror=null;}catch{}
+        try{stopNarrativeVoice(santa);santa.onended=null;santa.onerror=null;}catch{}
         resumeMusicAfterNarrative('relay-santa');
         if(radioWasOn&&elfAudioEl){elfAudioEl.volume=0;rampElementVolume(elfAudioEl,previousRadioVolume,520);}
         setTimeout(()=>showCompletion('Comms Link Restored','Communications have been established and Mission Control is now connected to Santa-1.'),260);
       };
       const playSanta=()=>{
         stopStatic();
-        if(!state.audio){setTimeout(finish,1050);return;}
+        
         try{
           santa.currentTime=0;santa.volume=1;
-          const play=santa.play();
+          const play=playNarrativeVoice(santa);
           if(play&&typeof play.catch==='function') play.catch(()=>finish());
           santa.onended=()=>{
-            startStatic(.028);
+            startStatic(.028,true);
             tailTimer=setTimeout(()=>{stopStatic();finish();},220);
           };
           santa.onerror=()=>finish();
@@ -3374,7 +3412,7 @@
       santaDelay=setTimeout(playSanta,900);
       santaTransmissionCleanup=()=>{
         clearTimeout(introStatic);clearTimeout(santaDelay);clearTimeout(fallback);clearTimeout(tailTimer);stopDuck();
-        if(santaCommsEl){santaCommsEl.onended=null;santaCommsEl.onerror=null;try{santaCommsEl.pause();santaCommsEl.currentTime=0;}catch{}}
+        if(santaCommsEl){santaCommsEl.onended=null;santaCommsEl.onerror=null;try{stopNarrativeVoice(santaCommsEl);santaCommsEl.currentTime=0;}catch{}}
         if(radioWasOn&&elfAudioEl)elfAudioEl.volume=previousRadioVolume;
         stopStatic();
         resumeMusicAfterNarrative('relay-santa');
@@ -3399,6 +3437,7 @@
       // The short tap-confirmation remains; the final sound plays at RADIO.
       playRelayFx(relayFxShort,.9);haptic([20,25,38]);
       if(stage===3){
+        try{ensureAudio(true);prepareNarrativeVoice(santa);}catch{}
         // The voice file is preloaded; never play it before the final turn.
         beginFinalRadioHandoff();
       }else setTimeout(()=>arm(stage+1),460);
@@ -5256,8 +5295,8 @@
     return laplandVoice;
   }
   function primeLaplandVoiceSilently(){
-    if(!state.audio)return;
     const voice=getLaplandVoice();
+    prepareNarrativeVoice(voice);
     // Loading is enough. Do not call play() to prime this clip: on iOS a muted
     // media-element prime can leak/restart and sounds like the transmission has
     // already begun before the real playback starts.
@@ -5296,7 +5335,7 @@
     stopStatic();
     if(laplandVoice){
       laplandVoice.onended=null;laplandVoice.onerror=null;
-      try{laplandVoice.pause();if(reset)laplandVoice.currentTime=0;laplandVoice.volume=1;laplandVoice.muted=false;}catch{}
+      try{stopNarrativeVoice(laplandVoice);if(reset)laplandVoice.currentTime=0;laplandVoice.volume=1;laplandVoice.muted=false;}catch{}
     }
     setLaplandPartyMusic(false);
     resumeMusicAfterNarrative('lapland-engineer');
@@ -5319,21 +5358,21 @@
         clearTimeout(introStatic);clearTimeout(voiceDelay);clearTimeout(fallback);clearTimeout(tailTimer);
         stopStatic();
         voice.onended=null;voice.onerror=null;
-        try{voice.pause();}catch{}
+        try{stopNarrativeVoice(voice);}catch{}
         onComplete?.();
       },remaining);
     };
-    if(state.audio) startStatic(.05);
+    startStatic(.05,true);
     introStatic=laplandLater(()=>stopStatic(),430);
     voiceDelay=laplandLater(()=>{
       stopStatic();
-      if(!state.audio){finish();return;}
+      
       try{
         voice.currentTime=0;voice.volume=1;voice.muted=false;
-        const play=voice.play();
+        const play=playNarrativeVoice(voice);
         if(play&&typeof play.catch==='function') play.catch(finish);
         voice.onended=()=>{
-          startStatic(.028);
+          startStatic(.028,true);
           tailTimer=laplandLater(()=>{stopStatic();finish();},220);
         };
         voice.onerror=finish;
@@ -5343,7 +5382,7 @@
     return ()=>{
       clearTimeout(introStatic);clearTimeout(voiceDelay);clearTimeout(fallback);clearTimeout(tailTimer);clearTimeout(finishTimer);
       voice.onended=null;voice.onerror=null;
-      try{voice.pause();voice.currentTime=0;voice.volume=1;voice.muted=false;}catch{}
+      try{stopNarrativeVoice(voice);voice.currentTime=0;voice.volume=1;voice.muted=false;}catch{}
       stopStatic();
     };
   }
@@ -5477,6 +5516,7 @@
       setRowState(key,'standby');
       card.addEventListener('click',()=>{
         if(state.missionOpen!=='lapland' || verificationStage.hidden || awakened.has(key)) return;
+        try{ensureAudio(true);prepareNarrativeVoice(getLaplandVoice());}catch{}
         if(state.audio){
           ensureAudio();
           startLaplandMusic();
@@ -5565,7 +5605,7 @@
     if(northernTakeoverEl){northernTakeoverEl.remove();northernTakeoverEl=null;}
     [northernSantaAudio,northernMagicAudio].forEach(audio=>{
       if(!audio)return;
-      try{audio.pause();audio.currentTime=0;audio.onended=null;audio.onerror=null;audio.muted=false;}catch{}
+      try{stopNarrativeVoice(audio);audio.currentTime=0;audio.onended=null;audio.onerror=null;audio.muted=false;}catch{}
     });
     stopStatic();
     endMissionAudioRadioOverride('northern-transmission');
@@ -5573,8 +5613,9 @@
   }
 
   function primeNorthernFinalAudio(){
-    if(!state.audio)return;
-    [getNorthernMagicAudio(),getNorthernSantaAudio()].forEach(audio=>{try{audio.load();}catch{}});
+    const santa=getNorthernSantaAudio();
+    prepareNarrativeVoice(santa);
+    [santa,...(state.audio?[getNorthernMagicAudio()]:[])].forEach(audio=>{try{audio.load();}catch{}});
   }
 
   function showNorthernTransmission(){
@@ -5592,34 +5633,32 @@
     let fallbackTimer=null;
     const opened=performance.now();
     const santa=getNorthernSantaAudio();
-    if(state.audio)startStatic(.04);
+    startStatic(.04,true);
     northernLater(()=>stopStatic(),420);
 
     const finish=()=>{
       if(finished)return;finished=true;
       clearTimeout(fallbackTimer);stopStatic();
       endMissionAudioRadioOverride('northern-transmission');
-      try{santa.pause();santa.onended=null;santa.onerror=null;}catch{}
+      try{stopNarrativeVoice(santa);santa.onended=null;santa.onerror=null;}catch{}
       const elapsed=performance.now()-opened;
       const wait=Math.max(0,900-elapsed);
       northernLater(showNorthernMissionComplete,wait+220);
     };
 
-    if(state.audio){
+    {
       try{
         santa.currentTime=0;santa.volume=.92;santa.muted=false;
         santa.onended=finish;
         santa.onerror=()=>{fallbackTimer=setTimeout(finish,6200);northernTimers.push(fallbackTimer);};
         northernLater(()=>{
           try{
-            const play=santa.play();
+            const play=playNarrativeVoice(santa);
             if(play&&typeof play.catch==='function')play.catch(()=>{fallbackTimer=setTimeout(finish,6200);northernTimers.push(fallbackTimer);});
           }catch{fallbackTimer=setTimeout(finish,6200);northernTimers.push(fallbackTimer);}
         },260);
         fallbackTimer=setTimeout(finish,17000);northernTimers.push(fallbackTimer);
       }catch{fallbackTimer=setTimeout(finish,6200);northernTimers.push(fallbackTimer);}
-    }else{
-      fallbackTimer=setTimeout(finish,6200);northernTimers.push(fallbackTimer);
     }
   }
 
@@ -5688,6 +5727,7 @@
 
     stopNorthernSequence();
     cleanupMission=stopNorthernSequence;
+    prepareNarrativeVoice(getNorthernSantaAudio());
     [getNorthernFlybyAudio(),getNorthernSantaAudio(),getNorthernMagicAudio()].forEach(audio=>{try{audio.load();}catch{}});
 
     label.textContent='WAVE THE FLAG!';
@@ -5716,6 +5756,7 @@
     button.addEventListener('click',()=>{
       if(button.disabled||authorised)return;
       authorised=true;
+      try{ensureAudio(true);}catch{}
       primeNorthernFinalAudio();
       button.disabled=true;
       button.classList.add('is-authorising');

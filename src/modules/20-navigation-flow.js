@@ -14,8 +14,8 @@
       const on=b.dataset.elfOnboard==='enable';
       state.audio=on;
       state.elfPromptSeen=true;save();
-      if(on){try{ensureAudio();ping(660,.08,.025);}catch{}}
-      else stopStatic();
+      try{ensureAudio(true);if(on)ping(660,.08,.025);}catch{}
+      if(!on)stopStatic();
       syncMissionMusic(true,false,on);
       render();
     }));
@@ -45,7 +45,7 @@
       set({bootDone:b.dataset.onboard});
     }));
     document.querySelectorAll('[data-mc00-continue]').forEach(b=>b.addEventListener('click',()=>continueMc00Sequence(b.dataset.mc00Continue)));
-    document.querySelectorAll('[data-audio]').forEach(b=>b.addEventListener('click',()=>{const on=b.dataset.audio==='on';set({audio:on,bootDone:'location'});if(on){ensureAudio();ping(660,.1,.03);}}));
+    document.querySelectorAll('[data-audio]').forEach(b=>b.addEventListener('click',()=>{const on=b.dataset.audio==='on';set({audio:on,bootDone:'location'});ensureAudio(true);if(on){ping(660,.1,.03);}}));
     document.querySelectorAll('[data-location]').forEach(b=>b.addEventListener('click',()=>{
       if(b.dataset.location==='demo'){startDemoExperience();return;}
       startLiveExperience();
@@ -66,9 +66,9 @@
 
   function toggleMissionAudioSetting(){
     const on=!state.audio;
-    state.audio=on;save();syncMissionMusic(true);render();
+    state.audio=on;save();syncMissionMusic(true);if(!state.missionOpen)render();
     if(on){ensureAudio();ping(660,.08,.025);toast('Mission Audio on.');}
-    else{stopStatic();if(northernFlybyAudio&&!northernFlybyAudio.paused){try{northernFlybyAudio.pause();northernFlybyAudio.onended?.();}catch{}}toast('Mission Audio off.');}
+    else{if(!narrativeStaticActive)stopStatic();if(northernFlybyAudio&&!northernFlybyAudio.paused){try{northernFlybyAudio.pause();northernFlybyAudio.onended?.();}catch{}}toast('Mission Audio off.');}
   }
 
   function openElfTuner(){
@@ -94,6 +94,7 @@
       triggerCircuitEntry();
       return;
     }
+    if(['luffield','lapland','northern'].includes(id)){try{ensureAudio(true);}catch{}}
     if(state.audio&&(id==='comet'||id==='lapland')) beginMissionAudioRadioOverride(id);
     ping(780,.06,.04);haptic(25);
     set({missionOpen:id,missionReturnNav:state.nav});

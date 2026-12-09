@@ -19,7 +19,7 @@
     let finalHandoffRaf=0,incomingTimer=0;
     const FINAL_HANDOFF_MS=1400; // Visible carrier: LINK 04 -> RADIO.
     const santa=getSantaCommsAudio();
-    try{santa.load();}catch{}
+    try{santa.load();prepareNarrativeVoice(santa);}catch{}
     const routeSvg=document.querySelector('.relay-route');
     const relayNetwork=document.getElementById('relayNetwork');
     const carrierPackets=[...document.querySelectorAll('[data-carrier]')];
@@ -163,25 +163,25 @@
       // station underneath rather than stopping/restarting the live stream.
       if(radioWasOn) stopDuck=rampElementVolume(elfAudioEl,0,420);
       pauseMusicForNarrative('relay-santa');
-      if(state.audio) startStatic(.05);
+      startStatic(.05,true);
       let introStatic=null,santaDelay=null,fallback=null,tailTimer=null,finished=false;
       const finish=()=>{
         if(finished)return;finished=true;
         clearTimeout(introStatic);clearTimeout(santaDelay);clearTimeout(fallback);clearTimeout(tailTimer);stopStatic();
-        try{santa.pause();santa.onended=null;santa.onerror=null;}catch{}
+        try{stopNarrativeVoice(santa);santa.onended=null;santa.onerror=null;}catch{}
         resumeMusicAfterNarrative('relay-santa');
         if(radioWasOn&&elfAudioEl){elfAudioEl.volume=0;rampElementVolume(elfAudioEl,previousRadioVolume,520);}
         setTimeout(()=>showCompletion('Comms Link Restored','Communications have been established and Mission Control is now connected to Santa-1.'),260);
       };
       const playSanta=()=>{
         stopStatic();
-        if(!state.audio){setTimeout(finish,1050);return;}
+        
         try{
           santa.currentTime=0;santa.volume=1;
-          const play=santa.play();
+          const play=playNarrativeVoice(santa);
           if(play&&typeof play.catch==='function') play.catch(()=>finish());
           santa.onended=()=>{
-            startStatic(.028);
+            startStatic(.028,true);
             tailTimer=setTimeout(()=>{stopStatic();finish();},220);
           };
           santa.onerror=()=>finish();
@@ -194,7 +194,7 @@
       santaDelay=setTimeout(playSanta,900);
       santaTransmissionCleanup=()=>{
         clearTimeout(introStatic);clearTimeout(santaDelay);clearTimeout(fallback);clearTimeout(tailTimer);stopDuck();
-        if(santaCommsEl){santaCommsEl.onended=null;santaCommsEl.onerror=null;try{santaCommsEl.pause();santaCommsEl.currentTime=0;}catch{}}
+        if(santaCommsEl){santaCommsEl.onended=null;santaCommsEl.onerror=null;try{stopNarrativeVoice(santaCommsEl);santaCommsEl.currentTime=0;}catch{}}
         if(radioWasOn&&elfAudioEl)elfAudioEl.volume=previousRadioVolume;
         stopStatic();
         resumeMusicAfterNarrative('relay-santa');
@@ -219,6 +219,7 @@
       // The short tap-confirmation remains; the final sound plays at RADIO.
       playRelayFx(relayFxShort,.9);haptic([20,25,38]);
       if(stage===3){
+        try{ensureAudio(true);prepareNarrativeVoice(santa);}catch{}
         // The voice file is preloaded; never play it before the final turn.
         beginFinalRadioHandoff();
       }else setTimeout(()=>arm(stage+1),460);

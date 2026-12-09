@@ -22,8 +22,8 @@
     return laplandVoice;
   }
   function primeLaplandVoiceSilently(){
-    if(!state.audio)return;
     const voice=getLaplandVoice();
+    prepareNarrativeVoice(voice);
     // Loading is enough. Do not call play() to prime this clip: on iOS a muted
     // media-element prime can leak/restart and sounds like the transmission has
     // already begun before the real playback starts.
@@ -62,7 +62,7 @@
     stopStatic();
     if(laplandVoice){
       laplandVoice.onended=null;laplandVoice.onerror=null;
-      try{laplandVoice.pause();if(reset)laplandVoice.currentTime=0;laplandVoice.volume=1;laplandVoice.muted=false;}catch{}
+      try{stopNarrativeVoice(laplandVoice);if(reset)laplandVoice.currentTime=0;laplandVoice.volume=1;laplandVoice.muted=false;}catch{}
     }
     setLaplandPartyMusic(false);
     resumeMusicAfterNarrative('lapland-engineer');
@@ -85,21 +85,21 @@
         clearTimeout(introStatic);clearTimeout(voiceDelay);clearTimeout(fallback);clearTimeout(tailTimer);
         stopStatic();
         voice.onended=null;voice.onerror=null;
-        try{voice.pause();}catch{}
+        try{stopNarrativeVoice(voice);}catch{}
         onComplete?.();
       },remaining);
     };
-    if(state.audio) startStatic(.05);
+    startStatic(.05,true);
     introStatic=laplandLater(()=>stopStatic(),430);
     voiceDelay=laplandLater(()=>{
       stopStatic();
-      if(!state.audio){finish();return;}
+      
       try{
         voice.currentTime=0;voice.volume=1;voice.muted=false;
-        const play=voice.play();
+        const play=playNarrativeVoice(voice);
         if(play&&typeof play.catch==='function') play.catch(finish);
         voice.onended=()=>{
-          startStatic(.028);
+          startStatic(.028,true);
           tailTimer=laplandLater(()=>{stopStatic();finish();},220);
         };
         voice.onerror=finish;
@@ -109,7 +109,7 @@
     return ()=>{
       clearTimeout(introStatic);clearTimeout(voiceDelay);clearTimeout(fallback);clearTimeout(tailTimer);clearTimeout(finishTimer);
       voice.onended=null;voice.onerror=null;
-      try{voice.pause();voice.currentTime=0;voice.volume=1;voice.muted=false;}catch{}
+      try{stopNarrativeVoice(voice);voice.currentTime=0;voice.volume=1;voice.muted=false;}catch{}
       stopStatic();
     };
   }
@@ -243,6 +243,7 @@
       setRowState(key,'standby');
       card.addEventListener('click',()=>{
         if(state.missionOpen!=='lapland' || verificationStage.hidden || awakened.has(key)) return;
+        try{ensureAudio(true);prepareNarrativeVoice(getLaplandVoice());}catch{}
         if(state.audio){
           ensureAudio();
           startLaplandMusic();

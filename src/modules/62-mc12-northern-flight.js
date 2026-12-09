@@ -45,7 +45,7 @@
     if(northernTakeoverEl){northernTakeoverEl.remove();northernTakeoverEl=null;}
     [northernSantaAudio,northernMagicAudio].forEach(audio=>{
       if(!audio)return;
-      try{audio.pause();audio.currentTime=0;audio.onended=null;audio.onerror=null;audio.muted=false;}catch{}
+      try{stopNarrativeVoice(audio);audio.currentTime=0;audio.onended=null;audio.onerror=null;audio.muted=false;}catch{}
     });
     stopStatic();
     endMissionAudioRadioOverride('northern-transmission');
@@ -53,8 +53,9 @@
   }
 
   function primeNorthernFinalAudio(){
-    if(!state.audio)return;
-    [getNorthernMagicAudio(),getNorthernSantaAudio()].forEach(audio=>{try{audio.load();}catch{}});
+    const santa=getNorthernSantaAudio();
+    prepareNarrativeVoice(santa);
+    [santa,...(state.audio?[getNorthernMagicAudio()]:[])].forEach(audio=>{try{audio.load();}catch{}});
   }
 
   function showNorthernTransmission(){
@@ -72,34 +73,32 @@
     let fallbackTimer=null;
     const opened=performance.now();
     const santa=getNorthernSantaAudio();
-    if(state.audio)startStatic(.04);
+    startStatic(.04,true);
     northernLater(()=>stopStatic(),420);
 
     const finish=()=>{
       if(finished)return;finished=true;
       clearTimeout(fallbackTimer);stopStatic();
       endMissionAudioRadioOverride('northern-transmission');
-      try{santa.pause();santa.onended=null;santa.onerror=null;}catch{}
+      try{stopNarrativeVoice(santa);santa.onended=null;santa.onerror=null;}catch{}
       const elapsed=performance.now()-opened;
       const wait=Math.max(0,900-elapsed);
       northernLater(showNorthernMissionComplete,wait+220);
     };
 
-    if(state.audio){
+    {
       try{
         santa.currentTime=0;santa.volume=.92;santa.muted=false;
         santa.onended=finish;
         santa.onerror=()=>{fallbackTimer=setTimeout(finish,6200);northernTimers.push(fallbackTimer);};
         northernLater(()=>{
           try{
-            const play=santa.play();
+            const play=playNarrativeVoice(santa);
             if(play&&typeof play.catch==='function')play.catch(()=>{fallbackTimer=setTimeout(finish,6200);northernTimers.push(fallbackTimer);});
           }catch{fallbackTimer=setTimeout(finish,6200);northernTimers.push(fallbackTimer);}
         },260);
         fallbackTimer=setTimeout(finish,17000);northernTimers.push(fallbackTimer);
       }catch{fallbackTimer=setTimeout(finish,6200);northernTimers.push(fallbackTimer);}
-    }else{
-      fallbackTimer=setTimeout(finish,6200);northernTimers.push(fallbackTimer);
     }
   }
 
@@ -168,6 +167,7 @@
 
     stopNorthernSequence();
     cleanupMission=stopNorthernSequence;
+    prepareNarrativeVoice(getNorthernSantaAudio());
     [getNorthernFlybyAudio(),getNorthernSantaAudio(),getNorthernMagicAudio()].forEach(audio=>{try{audio.load();}catch{}});
 
     label.textContent='WAVE THE FLAG!';
@@ -196,6 +196,7 @@
     button.addEventListener('click',()=>{
       if(button.disabled||authorised)return;
       authorised=true;
+      try{ensureAudio(true);}catch{}
       primeNorthernFinalAudio();
       button.disabled=true;
       button.classList.add('is-authorising');

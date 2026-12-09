@@ -116,7 +116,7 @@
   function stopSantaTransmission(restoreRadio=true){
     try{santaTransmissionCleanup?.();}catch{}
     santaTransmissionCleanup=null;
-    if(santaCommsEl){try{santaCommsEl.pause();santaCommsEl.currentTime=0;}catch{}}
+    if(santaCommsEl){try{stopNarrativeVoice(santaCommsEl);santaCommsEl.currentTime=0;}catch{}}
     stopStatic();
     if(restoreRadio&&elfAudioEl&&state.elfAudioOn){rampElementVolume(elfAudioEl,1,320);}
   }
@@ -169,8 +169,8 @@
   function checkpointIndex(id){ return CHECKPOINTS.findIndex(c=>c.id===id); }
   function toast(msg){ if(!toastEl) return; toastEl.textContent=msg; toastEl.classList.add('show'); setTimeout(()=>toastEl.classList.remove('show'),1800); }
   function haptic(pattern=30){ try{navigator.vibrate?.(pattern)}catch{} }
-  function ensureAudio(){
-    if(!state.audio) return null;
+  function ensureAudio(narrative=false){
+    if(!state.audio&&!narrative) return null;
     if(!audioCtx){const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return null;audioCtx=new AudioContextClass();}
     if(audioCtx.state==='suspended'||audioCtx.state==='interrupted') audioCtx.resume().catch(()=>{});
     return audioCtx;
@@ -180,13 +180,50 @@
     const o=ctx.createOscillator(), g=ctx.createGain();
     o.type='sine';o.frequency.value=freq;g.gain.value=vol*.3;o.connect(g).connect(ctx.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+dur);o.stop(ctx.currentTime+dur);return ()=>{try{o.stop();}catch{}};
   }
-  function startStatic(level=.08){
-    stopStatic(); const ctx=ensureAudio(); if(!ctx) return;
+  function startStatic(level=.08,narrative=false){
+    stopStatic(); const ctx=ensureAudio(narrative); if(!ctx) return;
     const buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate); const data=buffer.getChannelData(0);
     for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
+    narrativeStaticActive=narrative;
     noiseNode=ctx.createBufferSource(); noiseGain=ctx.createGain(); noiseGain.gain.value=level*.3;
     const filter=ctx.createBiquadFilter(); filter.type='bandpass';filter.frequency.value=1900;filter.Q.value=.65;
     noiseNode.buffer=buffer;noiseNode.loop=true;noiseNode.connect(filter).connect(noiseGain).connect(ctx.destination);noiseNode.start();
   }
   function setStatic(level){ if(noiseGain && audioCtx) noiseGain.gain.setTargetAtTime(level*.3,audioCtx.currentTime,.05); }
-  function stopStatic(){ try{noiseNode?.stop()}catch{} noiseNode=null;noiseGain=null; }
+  let narrativeStaticActive=false;
+  function stopStatic(){ try{noiseNode?.stop()}catch{} noiseNode=null;noiseGain=null;narrativeStaticActive=false; }
+  // Only the three voice clips may use this path. No muted media priming.
+  const narrativeBuffers=new Map(), narrativeRuns=new WeakMap();
+  function prepareNarrativeVoice(el){
+    if(state.audio||!el||!audioCtx)return;
+    const url=el.src;
+    if(!narrativeBuffers.has(url)){
+      const ctx=audioCtx;
+      const job=fetch(url).then(r=>{if(!r.ok)throw Error('Voice download failed');return r.arrayBuffer();})
+        .then(bytes=>ctx.decodeAudioData(bytes)).catch(()=>{narrativeBuffers.delete(url);return null;});
+      narrativeBuffers.set(url,job);
+    }
+  }
+  function stopNarrativeVoice(el){
+    if(!el)return;
+    const run=narrativeRuns.get(el);narrativeRuns.delete(el);
+    if(run?.source){run.source.onended=null;try{run.source.stop();}catch{}try{run.source.disconnect();run.gain.disconnect();}catch{}}
+    el.pause();
+  }
+  function playNarrativeVoice(el){
+    stopNarrativeVoice(el);
+    if(state.audio)return el.play();
+    const ctx=ensureAudio(true);
+    if(!ctx)return el.play();
+    prepareNarrativeVoice(el);
+    const run={source:null,gain:null};narrativeRuns.set(el,run);
+    return Promise.resolve(narrativeBuffers.get(el.src)).then(buffer=>{
+      if(narrativeRuns.get(el)!==run)return;
+      if(!buffer||ctx.state!=='running')return el.play();
+      const source=ctx.createBufferSource(),gain=ctx.createGain();
+      run.source=source;run.gain=gain;source.buffer=buffer;gain.gain.value=el.volume;
+      source.connect(gain).connect(ctx.destination);
+      source.onended=()=>{if(narrativeRuns.get(el)!==run)return;narrativeRuns.delete(el);source.disconnect();gain.disconnect();el.onended?.();};
+      source.start();
+    });
+  }
