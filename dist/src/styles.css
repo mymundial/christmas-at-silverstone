@@ -1,10 +1,10 @@
 /* Mission Control production stylesheet — consolidated in Pass 6.82.
    Historical pass-by-pass overrides have been reduced where the exact same
    selector/property was later superseded in the same responsive context. */
-@font-face{font-family:"Silverstone Display";src:url("../fonts/SilverstoneDisplay-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
-@font-face{font-family:"Silverstone Display";src:url("../fonts/SilverstoneDisplay-ExtraBold.woff2") format("woff2");font-weight:800 900;font-style:normal;font-display:swap}
-@font-face{font-family:"Silverstone Text";src:url("../fonts/SilverstoneText-Book.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:"Silverstone Text";src:url("../fonts/SilverstoneText-Bold.woff2") format("woff2");font-weight:700 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Silverstone Display";src:url("../fonts/SilverstoneDisplay-Bold.woff2?v=0c982fdb180ce123dcea") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Silverstone Display";src:url("../fonts/SilverstoneDisplay-ExtraBold.woff2?v=4e01fb4cfb625a02e9a9") format("woff2");font-weight:800 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Silverstone Text";src:url("../fonts/SilverstoneText-Book.woff2?v=04e0cb357ca2e4c6721e") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Silverstone Text";src:url("../fonts/SilverstoneText-Bold.woff2?v=93a2d487c256ee2fa73c") format("woff2");font-weight:700 900;font-style:normal;font-display:swap}
 
 
 :root {
@@ -60,12 +60,12 @@
   --shadow-surface:0 12px 28px rgba(0,0,0,.18);
 
   /* Official artwork primitives. Runtime placement belongs to the shell pass. */
-  --brand-logo-master-light:url("../assets/brand/christmas-at-silverstone-master-light.svg");
-  --brand-logo-master-dark:url("../assets/brand/christmas-at-silverstone-master-dark.svg");
-  --brand-logo-secondary-light:url("../assets/brand/christmas-at-silverstone-secondary-light.svg");
-  --brand-logo-secondary-dark:url("../assets/brand/christmas-at-silverstone-secondary-dark.svg");
-  --brand-logo-compact-light:url("../assets/brand/christmas-at-silverstone-compact-light.svg");
-  --brand-logo-compact-dark:url("../assets/brand/christmas-at-silverstone-compact-dark.svg");
+  --brand-logo-master-light:url("../assets/brand/christmas-at-silverstone-master-light.svg?v=cb73455d8e23172b46b9");
+  --brand-logo-master-dark:url("../assets/brand/christmas-at-silverstone-master-dark.svg?v=0aa81252fe218cda3d4f");
+  --brand-logo-secondary-light:url("../assets/brand/christmas-at-silverstone-secondary-light.svg?v=c9acbde4d0f19182be22");
+  --brand-logo-secondary-dark:url("../assets/brand/christmas-at-silverstone-secondary-dark.svg?v=3880c7bcc5544509d5ab");
+  --brand-logo-compact-light:url("../assets/brand/christmas-at-silverstone-compact-light.svg?v=da06d225fde2ff5a0697");
+  --brand-logo-compact-dark:url("../assets/brand/christmas-at-silverstone-compact-dark.svg?v=e833b52a0ff3f8406764");
   /* Official logo scale thresholds from the supplied guideline. */
   --brand-logo-secondary-max-width:450px;
   --brand-logo-compact-max-width:250px;
@@ -149,7 +149,7 @@ button:disabled{cursor:not-allowed;opacity:.38;}
   position:absolute;
   
   border-radius:50%;
-  background:url("../assets/radar-bezel.webp") center/contain no-repeat;
+  background:url("../assets/radar-bezel.webp?v=d7e55c67f89a114f3834") center/contain no-repeat;
   pointer-events:none;
   z-index:3;
 }
@@ -465,7 +465,7 @@ body.admin-mode button{
 
 .nav .ico{position:relative;}
 .nav-mask{display:block;width:30px;height:18px;background:currentColor;opacity:.9;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:contain;mask-size:contain;}
-.nav-mask-sleigh{-webkit-mask-image:url("../assets/nav-sleigh.svg");mask-image:url("../assets/nav-sleigh.svg");}
+.nav-mask-sleigh{-webkit-mask-image:url("../assets/nav-sleigh.svg?v=c9e90064f447441fbb10");mask-image:url("../assets/nav-sleigh.svg?v=c9e90064f447441fbb10");}
 
 .sleigh-title-row > div{display:flex;flex-direction:column;}
 .sleigh-pretitle{color:var(--cyan);margin:0;letter-spacing:.14em;}
@@ -1055,7 +1055,7 @@ body.admin-mode button{
   z-index:0;
   inset:0 0 auto 0;
   height:var(--power-horizon);
-  background-image:url("../assets/power-sky.webp");
+  background-image:url("../assets/power-sky.webp?v=ff1199bbff79e6037968");
   background-size:cover;
   background-position:center bottom;
   background-repeat:no-repeat;
@@ -1082,7 +1082,7 @@ body.admin-mode button{
   height:165%;
   transform-origin:50% 0;
   
-  background-image:url("../assets/power-grass.webp");
+  background-image:url("../assets/power-grass.webp?v=90584e742c0ea7f60c05");
   background-repeat:repeat;
   background-size:360px 270px;
   background-position:center var(--grass-scroll);
@@ -1097,7 +1097,7 @@ body.admin-mode button{
 
   transform-origin:50% 0;
   
-  background-image:url("../assets/power-road.webp");
+  background-image:url("../assets/power-road.webp?v=abc3aca66c936169cf2d");
   background-repeat:repeat-y;
   background-size:100% 470px;
   background-position:center var(--road-scroll);
@@ -2971,8 +2971,8 @@ body.admin-page,.admin-page .app-shell{height:auto;min-height:100%;overflow:visi
 .mc01-track-energy{
   position:absolute;
   inset:16% 9%;
-  -webkit-mask:url('../assets/f1-circuit.svg') center/contain no-repeat;
-  mask:url('../assets/f1-circuit.svg') center/contain no-repeat;
+  -webkit-mask:url('../assets/f1-circuit.svg?v=fe94f1c07d497bdc8a79') center/contain no-repeat;
+  mask:url('../assets/f1-circuit.svg?v=fe94f1c07d497bdc8a79') center/contain no-repeat;
 }
 .mc01-track-shadow{
   background:#0a3146;
@@ -5660,14 +5660,14 @@ body.admin-page,.admin-page .app-shell{height:auto;min-height:100%;overflow:visi
 .aurora-panel{
   background:
     linear-gradient(180deg,rgba(2,14,24,.30),rgba(1,9,17,.58)),
-    url("../assets/aurora-sky.webp") 50% 42% / cover no-repeat,
+    url("../assets/aurora-sky.webp?v=b2a1a47816cbc620d26a") 50% 42% / cover no-repeat,
     #02111c;
 }
 .aurora-panel::before{opacity:.20;filter:none;}
 .aurora-atmosphere{opacity:.86;mix-blend-mode:screen;}
 .aurora-atmosphere::before{
   left:-8%;right:-8%;top:8%;height:82%;
-  background:url("../assets/aurora-sky.webp") 50% 48% / 116% 116% no-repeat;
+  background:url("../assets/aurora-sky.webp?v=b2a1a47816cbc620d26a") 50% 48% / 116% 116% no-repeat;
   opacity:.23;filter:saturate(1.10) brightness(1.05) blur(1px);
   transform:translate3d(-1.5%,0,0) scale(1.04);
   animation:auroraSkyDrift 18s ease-in-out infinite alternate;
@@ -5766,7 +5766,7 @@ body.admin-page,.admin-page .app-shell{height:auto;min-height:100%;overflow:visi
 .aurora-atmosphere{opacity:.34;mix-blend-mode:screen;}
 .aurora-atmosphere::before{
   left:-14%;right:-14%;top:2%;height:88%;
-  background:url("../assets/aurora-sky.webp") 50% 45% / 124% 124% no-repeat;
+  background:url("../assets/aurora-sky.webp?v=b2a1a47816cbc620d26a") 50% 45% / 124% 124% no-repeat;
   opacity:.075;
   filter:blur(7px) saturate(.72) brightness(.58);
   transform:scale(1.04);
@@ -6408,8 +6408,8 @@ body.admin-page,.admin-page .app-shell{height:auto;min-height:100%;overflow:visi
   height:calc(var(--circuit-radar-zoom,1.3) * 60%);
   max-width:none;
   background:#69d4ef;
-  -webkit-mask:url('../assets/f1-circuit.svg') 0 0/100% 100% no-repeat;
-  mask:url('../assets/f1-circuit.svg') 0 0/100% 100% no-repeat;
+  -webkit-mask:url('../assets/f1-circuit.svg?v=fe94f1c07d497bdc8a79') 0 0/100% 100% no-repeat;
+  mask:url('../assets/f1-circuit.svg?v=fe94f1c07d497bdc8a79') 0 0/100% 100% no-repeat;
   filter:none;
   opacity:1;
   transition:left .12s linear,top .12s linear;
@@ -7467,12 +7467,12 @@ body.admin-page,.admin-page .app-shell{height:auto;min-height:100%;overflow:visi
 /* 02 STABILITY — car tilts gently; the actual left/right headlight shapes are
    the only green component during scan and after capture. */
 .mission-diagnostics .mc02-stability-car{
-  -webkit-mask-image:url("../assets/mc02-stability-front-car.svg")!important;
-  mask-image:url("../assets/mc02-stability-front-car.svg")!important;
+  -webkit-mask-image:url("../assets/mc02-stability-front-car.svg?v=58439f518707205dd1a2")!important;
+  mask-image:url("../assets/mc02-stability-front-car.svg?v=58439f518707205dd1a2")!important;
 }
 .mission-diagnostics .mc02-stability-headlights{
-  -webkit-mask-image:url("../assets/mc02-stability-headlights.svg")!important;
-  mask-image:url("../assets/mc02-stability-headlights.svg")!important;
+  -webkit-mask-image:url("../assets/mc02-stability-headlights.svg?v=de8b5825344ec3f9d195")!important;
+  mask-image:url("../assets/mc02-stability-headlights.svg?v=de8b5825344ec3f9d195")!important;
 }
 .mission-diagnostics .sensor-stability.active .mc02-icon-stability{
   animation:mc02StabilityTilt 1.9s ease-in-out 1!important;
@@ -7529,12 +7529,12 @@ body.admin-page,.admin-page .app-shell{height:auto;min-height:100%;overflow:visi
 /* 04 CONTROL — whole wheel moves from its existing left position to the
    equivalent right position and back. Only the second/middle ring is green. */
 .mission-diagnostics .mc02-control-wheel{
-  -webkit-mask-image:url("../assets/system-guidance.svg")!important;
-  mask-image:url("../assets/system-guidance.svg")!important;
+  -webkit-mask-image:url("../assets/system-guidance.svg?v=94bc8e998a8c63d224b6")!important;
+  mask-image:url("../assets/system-guidance.svg?v=94bc8e998a8c63d224b6")!important;
 }
 .mission-diagnostics .mc02-control-ring{
-  -webkit-mask-image:url("../assets/mc02-control-mid-ring.svg")!important;
-  mask-image:url("../assets/mc02-control-mid-ring.svg")!important;
+  -webkit-mask-image:url("../assets/mc02-control-mid-ring.svg?v=9a51337053da654d8a03")!important;
+  mask-image:url("../assets/mc02-control-mid-ring.svg?v=9a51337053da654d8a03")!important;
 }
 .mission-diagnostics .sensor-control.active .mc02-icon-control{
   animation:mc02ControlRightAndBack 2s ease-in-out 1!important;
@@ -7554,14 +7554,14 @@ body.admin-page,.admin-page .app-shell{height:auto;min-height:100%;overflow:visi
 /* 05 TRACTION — car remains completely static and blue. The original skid
    marks do not move/scale; only their colour carries a travelling highlight. */
 .mission-diagnostics .mc02-traction-car{
-  -webkit-mask-image:url("../assets/mc02-traction-car.svg")!important;
-  mask-image:url("../assets/mc02-traction-car.svg")!important;
+  -webkit-mask-image:url("../assets/mc02-traction-car.svg?v=e5ab1ae6b33d9a2f32dc")!important;
+  mask-image:url("../assets/mc02-traction-car.svg?v=e5ab1ae6b33d9a2f32dc")!important;
   background:#78dfff!important;
 }
 .mission-diagnostics .mc02-traction-skids,
 .mission-diagnostics .mc02-traction-shine{
-  -webkit-mask-image:url("../assets/mc02-traction-skids.svg")!important;
-  mask-image:url("../assets/mc02-traction-skids.svg")!important;
+  -webkit-mask-image:url("../assets/mc02-traction-skids.svg?v=fd59826e4d75354341c0")!important;
+  mask-image:url("../assets/mc02-traction-skids.svg?v=fd59826e4d75354341c0")!important;
   transform:none!important;
 }
 .mission-diagnostics .mc02-traction-shine{opacity:0;}
@@ -7596,14 +7596,14 @@ body.admin-page,.admin-page .app-shell{height:auto;min-height:100%;overflow:visi
 /* 06 RESPONSE — cones remain static/blue. The original arrow gets a slower,
    continuous green-white flow travelling from bottom to top. */
 .mission-diagnostics .mc02-response-cones{
-  -webkit-mask-image:url("../assets/mc02-response-cones.svg")!important;
-  mask-image:url("../assets/mc02-response-cones.svg")!important;
+  -webkit-mask-image:url("../assets/mc02-response-cones.svg?v=134ba6634f333005bc83")!important;
+  mask-image:url("../assets/mc02-response-cones.svg?v=134ba6634f333005bc83")!important;
   background:#78dfff!important;
 }
 .mission-diagnostics .mc02-response-arrow,
 .mission-diagnostics .mc02-response-shine{
-  -webkit-mask-image:url("../assets/mc02-response-arrow.svg")!important;
-  mask-image:url("../assets/mc02-response-arrow.svg")!important;
+  -webkit-mask-image:url("../assets/mc02-response-arrow.svg?v=167e3d1161564350a94f")!important;
+  mask-image:url("../assets/mc02-response-arrow.svg?v=167e3d1161564350a94f")!important;
   transform:none!important;
 }
 .mission-diagnostics .mc02-response-shine{opacity:0;}
@@ -8074,8 +8074,8 @@ body.admin-page,.admin-page .app-shell{height:auto;min-height:100%;overflow:visi
 .checkmark-icon{
   display:block;
   background-color:var(--green);
-  -webkit-mask-image:url('../assets/checkmark-icon.svg');
-  mask-image:url('../assets/checkmark-icon.svg');
+  -webkit-mask-image:url('../assets/checkmark-icon.svg?v=2f35394f49716cdc72ae');
+  mask-image:url('../assets/checkmark-icon.svg?v=2f35394f49716cdc72ae');
   -webkit-mask-repeat:no-repeat;
   mask-repeat:no-repeat;
   -webkit-mask-position:center;
@@ -10126,8 +10126,8 @@ button,[role="button"],.mission-instrument{-webkit-tap-highlight-color:transpare
   -webkit-mask-size:contain!important;
   mask-size:contain!important;
 }
-.relay-radio-icon::before{-webkit-mask-image:url("./assets/radar-setup-icon.svg")!important;mask-image:url("./assets/radar-setup-icon.svg")!important;}
-.relay-receiver-icon::before{-webkit-mask-image:url("./assets/hi-spec-design.svg")!important;mask-image:url("./assets/hi-spec-design.svg")!important;}
+.relay-radio-icon::before{-webkit-mask-image:url("./assets/radar-setup-icon.svg?v=4aee56f1bfe79a39d272")!important;mask-image:url("./assets/radar-setup-icon.svg?v=4aee56f1bfe79a39d272")!important;}
+.relay-receiver-icon::before{-webkit-mask-image:url("./assets/hi-spec-design.svg?v=451083c9c36870b9bea4")!important;mask-image:url("./assets/hi-spec-design.svg?v=451083c9c36870b9bea4")!important;}
 .relay-radio-icon::after,.relay-receiver-icon::after{content:none!important;display:none!important;}
 .relay-radio-icon i{display:none!important;}
 .relay-destination.locked .relay-receiver-icon{color:var(--green)!important;}
@@ -10151,8 +10151,8 @@ button,[role="button"],.mission-instrument{-webkit-tap-highlight-color:transpare
   width:25px;
   height:34px;
   background:var(--tank-color);
-  -webkit-mask:url("./assets/system-power.svg") center/contain no-repeat;
-  mask:url("./assets/system-power.svg") center/contain no-repeat;
+  -webkit-mask:url("./assets/system-power.svg?v=6584687ab931748cf6fc") center/contain no-repeat;
+  mask:url("./assets/system-power.svg?v=6584687ab931748cf6fc") center/contain no-repeat;
   filter:drop-shadow(0 0 4px rgba(var(--tank-rgb),.72)) drop-shadow(0 0 9px rgba(var(--tank-rgb),.38));
   pointer-events:none;
   transition:filter .15s ease,transform .15s ease;
@@ -10434,7 +10434,7 @@ button,[role="button"]{touch-action:manipulation;}
 /* Lapland disco: predecoded 8x8 alpha sprite, 8 fps, GPU-friendly on iOS. */
 .lapland-disco-video{
   display:block!important;
-  background-image:url("./assets/disco-ball-sprite.webp")!important;
+  background-image:url("./assets/disco-ball-sprite.webp?v=aa679e2b696da1478777")!important;
   background-repeat:no-repeat!important;
   background-size:800% 800%!important;
   background-position:0% 0%;
@@ -10610,7 +10610,7 @@ button,[role="button"]{touch-action:manipulation;}
   overflow:hidden!important;
   border-radius:50%!important;
   background-color:transparent!important;
-  background-image:url("./assets/disco-ball-sprite.webp")!important;
+  background-image:url("./assets/disco-ball-sprite.webp?v=aa679e2b696da1478777")!important;
   background-repeat:no-repeat!important;
   background-size:800% 500%!important;
   background-position:0% 0%!important;
@@ -10765,7 +10765,7 @@ button,[role="button"]{touch-action:manipulation;}
   height:46px!important;
   min-width:46px!important;
   min-height:46px!important;
-  background-image:url("../assets/video-play.svg"),radial-gradient(circle at 42% 38%,#f7feff 0 20%,#d8fbff 48%,#77e8ff 72%,#38b9dd 100%)!important;
+  background-image:url("../assets/video-play.svg?v=38077caa95dfcb5c2ad7"),radial-gradient(circle at 42% 38%,#f7feff 0 20%,#d8fbff 48%,#77e8ff 72%,#38b9dd 100%)!important;
   background-repeat:no-repeat,no-repeat!important;
   background-position:50% 50%,50% 50%!important;
   background-size:34px 34px,100% 100%!important;
@@ -12995,7 +12995,7 @@ section.onboard.setup-page.demo-scan-page .demo-scan-card p,
 .track-radar-art,
 .track-radar-map.final-overview .track-radar-art {
   background-color:transparent!important;
-  background-image:url('../assets/f1-circuit-red-keyline.svg')!important;
+  background-image:url('../assets/f1-circuit-red-keyline.svg?v=bb53380ef2d50028c942')!important;
   background-repeat:no-repeat!important;
   background-position:center!important;
   background-size:100% 100%!important;
@@ -13095,7 +13095,7 @@ section.onboard.setup-page.demo-scan-page .demo-scan-card p,
    The red pinstripe, matte housing, inner white keyline and ticks are baked
    into the corrected transparent asset. No decorative arcs or outer halo. */
 .radar-wrap::before {
-  background-image:url('../assets/radar-bezel.webp')!important;
+  background-image:url('../assets/radar-bezel.webp?v=d7e55c67f89a114f3834')!important;
   background-size:contain!important;
   background-position:center!important;
   background-repeat:no-repeat!important;
@@ -15070,7 +15070,7 @@ section.onboard.setup-page.demo-scan-page .demo-scan-card p,
    30px live collision scale, and preserve the existing play/countdown workflow. */
 .mission-jingle .jingle-puck,.mission-jingle .jingle-puck.is-ready,.mission-jingle .jingle-puck.is-countdown{border:3px solid #fff!important;border-radius:50%!important;background:radial-gradient(circle at 38% 30%,#ff5c80 0%,#ff0046 42%,#d5003b 100%)!important;background-image:radial-gradient(circle at 38% 30%,#ff5c80 0%,#ff0046 42%,#d5003b 100%)!important;box-shadow:0 0 6px #fff,0 0 16px rgba(255,0,70,.8),0 0 30px rgba(255,0,70,.4)!important;}
 .mission-jingle .jingle-puck i{border-color:rgba(255,255,255,.6)!important;}
-.mission-jingle .jingle-puck.is-ready{background-image:url('../assets/video-play.svg'),radial-gradient(circle at 38% 30%,#ff5c80 0%,#ff0046 42%,#d5003b 100%)!important;background-repeat:no-repeat,no-repeat!important;background-size:34px 34px,100% 100%!important;background-position:center,center!important;}
+.mission-jingle .jingle-puck.is-ready{background-image:url('../assets/video-play.svg?v=38077caa95dfcb5c2ad7'),radial-gradient(circle at 38% 30%,#ff5c80 0%,#ff0046 42%,#d5003b 100%)!important;background-repeat:no-repeat,no-repeat!important;background-size:34px 34px,100% 100%!important;background-position:center,center!important;}
 .mission-jingle .jingle-puck.is-countdown{background-image:radial-gradient(circle at 38% 30%,#ff5c80 0%,#ff0046 42%,#d5003b 100%)!important;}
 .mission-jingle .jingle-puck.is-countdown>i{border-color:#fff!important;}
 .mission-jingle .jingle-puck-countdown{color:#fff!important;text-shadow:0 1px 4px rgba(0,0,0,.3)!important;}
@@ -16499,8 +16499,8 @@ section.onboard.setup-page.demo-scan-page .demo-scan-card p,
   inset:16% 9%;
   z-index:1;
   pointer-events:none;
-  -webkit-mask:url('../assets/f1-circuit.svg') center/contain no-repeat;
-  mask:url('../assets/f1-circuit.svg') center/contain no-repeat;
+  -webkit-mask:url('../assets/f1-circuit.svg?v=fe94f1c07d497bdc8a79') center/contain no-repeat;
+  mask:url('../assets/f1-circuit.svg?v=fe94f1c07d497bdc8a79') center/contain no-repeat;
   background:linear-gradient(90deg,rgba(40,122,156,.08) 5%,#4bd6ff 35%,#effcff 50%,#4bd6ff 63%,rgba(40,122,156,.08) 95%);
   background-size:260% 100%;
   background-position:100% 0;
@@ -18602,7 +18602,7 @@ section.onboard.setup-page.pitcrew-onboard-page{background:#120531!important;hei
    34px circle size as the inner 3/2/1 countdown ring. Preserve puck size
    and all play/countdown/live behaviour. */
 .mission-jingle .jingle-puck.is-ready{
-  background-image:url('../assets/video-play-white.svg'),radial-gradient(circle at 38% 30%,#ff5c80 0%,#ff0046 42%,#d5003b 100%)!important;
+  background-image:url('../assets/video-play-white.svg?v=9a0b9768072d6246872b'),radial-gradient(circle at 38% 30%,#ff5c80 0%,#ff0046 42%,#d5003b 100%)!important;
   background-repeat:no-repeat,no-repeat!important;
   background-size:34px 34px,100% 100%!important;
   background-position:center,center!important;
@@ -18612,7 +18612,7 @@ section.onboard.setup-page.pitcrew-onboard-page{background:#120531!important;hei
    physical ring. The white triangle is cut from the original play SVG;
    its former extra circle is deliberately not rendered. */
 .mission-jingle .jingle-puck.is-ready{
-  background-image:url('../assets/video-play-triangle-white.svg'),radial-gradient(circle at 38% 30%,#ff5c80 0%,#ff0046 42%,#d5003b 100%)!important;
+  background-image:url('../assets/video-play-triangle-white.svg?v=bface4ce03a1d5786487'),radial-gradient(circle at 38% 30%,#ff5c80 0%,#ff0046 42%,#d5003b 100%)!important;
   background-repeat:no-repeat,no-repeat!important;
   background-size:17px 17px,100% 100%!important;
   background-position:center,center!important;

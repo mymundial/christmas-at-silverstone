@@ -62,12 +62,13 @@ else ok('Production file types','No PNG/JPEG/WAV/TTF/OTF or test/temp files in d
 if (distBytes <= 7*1024*1024) ok('Deployment footprint', `${formatBytes(distBytes)} across ${distFiles.length} files`);
 else warn('Deployment footprint', `${formatBytes(distBytes)} exceeds the 7 MB audit target`);
 
-// 3) Generated payload must match canonical source files exactly.
+// 3) Generated payload must match canonical source after production URL versioning.
+const versionAssetRefs = require('./version-assets.cjs').createAssetVersioner(root);
 for (const rel of ['src/main.js','src/styles.css']) {
   const a=path.join(root,rel), b=path.join(dist,rel);
   if (!fs.existsSync(b)) fail('Generated payload', `${rel} missing from dist`);
-  else if (hashFile(a)!==hashFile(b)) fail('Generated payload', `${rel} differs between source and dist`);
-  else ok(`Generated payload: ${rel}`,'Source and dist are byte-identical');
+  else if (versionAssetRefs(fs.readFileSync(a,'utf8'))!==fs.readFileSync(b,'utf8')) fail('Generated payload', `${rel} differs beyond asset URL versioning`);
+  else ok(`Generated payload: ${rel}`,'Source and dist match after asset URL versioning');
 }
 
 // 4) Static reference scan.

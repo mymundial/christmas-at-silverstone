@@ -109,11 +109,11 @@
   };
 
   const SLEIGH_STAGES = [
-    {stage:1,trigger:null,name:'Grounded',asset:'./assets/sleigh-stage-1.webp',milestone:'Initial State',next:'Power Pulse',copy:'Santa-1 remains grounded while Mission Control restores the systems needed to begin the physical rebuild.'},
-    {stage:2,trigger:'power',name:'Power Restored',asset:'./assets/sleigh-stage-2.webp',milestone:'Power Pulse',next:'Jingle Beams',copy:'Power Pulse has stabilised the recovered energy. Santa-1 is now visibly rebuilding as the remaining flight systems come back online.'},
-    {stage:3,trigger:'jingle',name:'Guidance Restored',asset:'./assets/sleigh-stage-3.webp',milestone:'Jingle Beams',next:'Aurora Apex',copy:'Jingle Beams has restored guidance. The sleigh rebuild has advanced and Santa-1 is now waiting for a confirmed navigation route.'},
-    {stage:4,trigger:'aurora',name:'Ready for Launch Clearance',asset:'./assets/sleigh-stage-4.webp',milestone:'Aurora Apex',next:'Lapland Launch',copy:'Aurora Apex has restored navigation and confirmed the route home. Santa-1 is rebuilt and ready for final launch clearance.'},
-    {stage:5,trigger:'lapland',name:'Launch Cleared',asset:'./assets/sleigh-stage-5.webp',milestone:'Lapland Launch',next:'Northern Flight',copy:'Final launch verification is complete. Santa-1 is cleared for departure and awaiting the Northern Flight authorisation.'}
+    {stage:1,trigger:null,name:'Grounded',asset:'./assets/sleigh-stage-1.webp?v=c9f29984986906781315',milestone:'Initial State',next:'Power Pulse',copy:'Santa-1 remains grounded while Mission Control restores the systems needed to begin the physical rebuild.'},
+    {stage:2,trigger:'power',name:'Power Restored',asset:'./assets/sleigh-stage-2.webp?v=1d886c15d8ad41ac8f3e',milestone:'Power Pulse',next:'Jingle Beams',copy:'Power Pulse has stabilised the recovered energy. Santa-1 is now visibly rebuilding as the remaining flight systems come back online.'},
+    {stage:3,trigger:'jingle',name:'Guidance Restored',asset:'./assets/sleigh-stage-3.webp?v=e5484a0da007810ea087',milestone:'Jingle Beams',next:'Aurora Apex',copy:'Jingle Beams has restored guidance. The sleigh rebuild has advanced and Santa-1 is now waiting for a confirmed navigation route.'},
+    {stage:4,trigger:'aurora',name:'Ready for Launch Clearance',asset:'./assets/sleigh-stage-4.webp?v=4551155ad15237c1e41c',milestone:'Aurora Apex',next:'Lapland Launch',copy:'Aurora Apex has restored navigation and confirmed the route home. Santa-1 is rebuilt and ready for final launch clearance.'},
+    {stage:5,trigger:'lapland',name:'Launch Cleared',asset:'./assets/sleigh-stage-5.webp?v=25395113daec6a6dffa7',milestone:'Lapland Launch',next:'Northern Flight',copy:'Final launch verification is complete. Santa-1 is cleared for departure and awaiting the Northern Flight authorisation.'}
   ];
 
   const defaults = {
@@ -314,7 +314,7 @@
   }
   function getSantaCommsAudio(){
     if(!santaCommsEl){
-      santaCommsEl=new Audio('./assets/santa-comms-radio.mp3');
+      santaCommsEl=new Audio('./assets/santa-comms-radio.mp3?v=c07ef737604a0aa43051');
       santaCommsEl.preload='auto';
     }
     return santaCommsEl;
@@ -505,17 +505,17 @@
   const MUSIC_DUCK_SECONDS=.2;
   const MUSIC_RECOVERY_SECONDS=.5;
   const MUSIC_TRACKS=Object.freeze({
-    background:{src:'./assets/christmas-game-loop.mp3',volume:.25},
-    entry:{src:'./assets/installation-music-entry.mp3',volume:.25},
-    velocity:{src:'./assets/installation-music-velocity.mp3',volume:.25},
-    power:{src:'./assets/installation-music-power.mp3',volume:.25},
-    spirit:{src:'./assets/installation-music-spirit.mp3',volume:.25},
-    escapade:{src:'./assets/installation-music-escapade.mp3',volume:.25},
-    comet:{src:'./assets/installation-music-comet.mp3',volume:.25},
-    jingle:{src:'./assets/installation-music-jingle.mp3',volume:.25},
-    lando:{src:'./assets/installation-music-lando.mp3',volume:.25},
-    aurora:{src:'./assets/installation-music-aurora.mp3',volume:.25},
-    lapland:{src:'./assets/installation-music-lapland.mp3',volume:.25}
+    background:{src:'./assets/christmas-game-loop.mp3?v=babbae28b51702c90479',volume:.25},
+    entry:{src:'./assets/installation-music-entry.mp3?v=327f60b1db08fa85b555',volume:.25},
+    velocity:{src:'./assets/installation-music-velocity.mp3?v=9131e19ae86e678bbc95',volume:.25},
+    power:{src:'./assets/installation-music-power.mp3?v=95d33c1f0197b6354c29',volume:.25},
+    spirit:{src:'./assets/installation-music-spirit.mp3?v=2dde5cd74e0f1166d3e9',volume:.25},
+    escapade:{src:'./assets/installation-music-escapade.mp3?v=4072c78996b0f13bf1aa',volume:.25},
+    comet:{src:'./assets/installation-music-comet.mp3?v=0f5b44c0909074499dd6',volume:.25},
+    jingle:{src:'./assets/installation-music-jingle.mp3?v=b5fec424573bf8ceba1e',volume:.25},
+    lando:{src:'./assets/installation-music-lando.mp3?v=5303d7770e72a73d17fd',volume:.25},
+    aurora:{src:'./assets/installation-music-aurora.mp3?v=ca7083260ca8048ff607',volume:.25},
+    lapland:{src:'./assets/installation-music-lapland.mp3?v=99ee63ce4456d2fcbbc9',volume:.25}
   });
   // Surveyed installation boundaries; project onto the existing GP centreline.
   // MC-03 and MC-12 intentionally use the background soundtrack.
@@ -1066,16 +1066,16 @@
   }
 
   const SYSTEM_STATUS_META = {
-    circuitry:{label:'Circuitry',icon:'./assets/system-circuitry.svg'},
-    diagnostic:{label:'Diagnostic',icon:'./assets/system-diagnostic.svg'},
-    comms:{label:'Comms',icon:'./assets/system-comms.svg'},
-    power:{label:'Power',icon:'./assets/system-power.svg'},
-    core:{label:'Core',icon:'./assets/system-core.svg'},
-    propulsion:{label:'Propulsion',icon:'./assets/system-propulsion.svg'},
-    guidance:{label:'Guidance',icon:'./assets/system-guidance.svg'},
-    control:{label:'Control',icon:'./assets/system-control.svg'},
-    response:{label:'Response',icon:'./assets/system-response.svg'},
-    navigation:{label:'Navigation',icon:'./assets/system-navigation.svg'}
+    circuitry:{label:'Circuitry',icon:'./assets/system-circuitry.svg?v=d3c56aebf5e9d3c7f65d'},
+    diagnostic:{label:'Diagnostic',icon:'./assets/system-diagnostic.svg?v=d86de0fef1acaa96710d'},
+    comms:{label:'Comms',icon:'./assets/system-comms.svg?v=274ce2f25230afb2fe38'},
+    power:{label:'Power',icon:'./assets/system-power.svg?v=6584687ab931748cf6fc'},
+    core:{label:'Core',icon:'./assets/system-core.svg?v=134c725afb93f749bb92'},
+    propulsion:{label:'Propulsion',icon:'./assets/system-propulsion.svg?v=20d1eb1d51c149c61dc8'},
+    guidance:{label:'Guidance',icon:'./assets/system-guidance.svg?v=94bc8e998a8c63d224b6'},
+    control:{label:'Control',icon:'./assets/system-control.svg?v=04217f8e979a98a9377e'},
+    response:{label:'Response',icon:'./assets/system-response.svg?v=06805329045d8568db43'},
+    navigation:{label:'Navigation',icon:'./assets/system-navigation.svg?v=690c9b688224ca51244f'}
   };
   function systemStatusEntry(key,status='Standby',state='standby'){
     const meta=SYSTEM_STATUS_META[key]||{label:key,icon:key};
@@ -1144,7 +1144,7 @@
     }
     update();
   }
-  function brand(){return `<div class="brand brand-christmas"><img class="brand-lockup brand-lockup--master" src="./assets/brand/christmas-at-silverstone-master-light.svg" alt="Christmas at Silverstone"></div>`}
+  function brand(){return `<div class="brand brand-christmas"><img class="brand-lockup brand-lockup--master" src="./assets/brand/christmas-at-silverstone-master-light.svg?v=cb73455d8e23172b46b9" alt="Christmas at Silverstone"></div>`}
   function settingAudioIcon(){
     return `<svg class="mission-setting-svg audio-setting-svg" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9 10.2 12.2H7.5v7.6h2.7L14 23z"/><path d="M18 12.1a5.1 5.1 0 0 1 0 7.8"/><path d="M20.9 9.4a8.75 8.75 0 0 1 0 13.2"/></svg>`;
   }
@@ -1282,13 +1282,13 @@
         systemStatusEntry('core'),
         systemStatusEntry('navigation')
       ];
-      return `<section class="onboard with-masthead setup-page mc00-page">${setupHeader}<div class="onboard-card panel mc00-card" data-mc00-mode="${step}"><div class="mc00-copy"><h1>System Diagnostics</h1><p class="support-copy">Santa-1 Sleigh Recovery</p></div><div class="mc00-visual-wrap"><div class="mc00-sleigh-frame"><div class="sleigh-visual sleigh-stage-1 mc00-sleigh-visual" role="img" aria-label="Santa-1 sleigh system diagnostics visual"><div class="sleigh-glow" aria-hidden="true"></div><img class="sleigh-art" src="./assets/sleigh-stage-1.webp" alt="" aria-hidden="true" fetchpriority="high"><div class="mc00-scan-beam" aria-hidden="true"></div></div></div></div>${systemStatusBank(systems,'mc00-system-bank','mc00')}<div class="mc00-progress-row"><div class="mc00-progress" role="progressbar" aria-label="System diagnostics progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="mc00ProgressFill"></span></div><strong id="mc00ProgressValue">0%</strong></div><div class="mc00-complete-popup panel" id="mc00CompleteBlock" hidden><div class="mc00-complete-icon" aria-hidden="true"><span class="checkmark-icon checkmark-icon--large"></span></div><h2>Scan Complete</h2><button class="btn primary wide" id="mc00Continue" data-mc00-continue="${step}">Continue</button></div></div></section>`;
+      return `<section class="onboard with-masthead setup-page mc00-page">${setupHeader}<div class="onboard-card panel mc00-card" data-mc00-mode="${step}"><div class="mc00-copy"><h1>System Diagnostics</h1><p class="support-copy">Santa-1 Sleigh Recovery</p></div><div class="mc00-visual-wrap"><div class="mc00-sleigh-frame"><div class="sleigh-visual sleigh-stage-1 mc00-sleigh-visual" role="img" aria-label="Santa-1 sleigh system diagnostics visual"><div class="sleigh-glow" aria-hidden="true"></div><img class="sleigh-art" src="./assets/sleigh-stage-1.webp?v=c9f29984986906781315" alt="" aria-hidden="true" fetchpriority="high"><div class="mc00-scan-beam" aria-hidden="true"></div></div></div></div>${systemStatusBank(systems,'mc00-system-bank','mc00')}<div class="mc00-progress-row"><div class="mc00-progress" role="progressbar" aria-label="System diagnostics progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="mc00ProgressFill"></span></div><strong id="mc00ProgressValue">0%</strong></div><div class="mc00-complete-popup panel" id="mc00CompleteBlock" hidden><div class="mc00-complete-icon" aria-hidden="true"><span class="checkmark-icon checkmark-icon--large"></span></div><h2>Scan Complete</h2><button class="btn primary wide" id="mc00Continue" data-mc00-continue="${step}">Continue</button></div></div></section>`;
     }
     if(step==='brief') return `<section class="onboard with-masthead setup-page briefing-page">${setupHeader}<div class="briefing-welcome">
       <p class="briefing-welcome-kicker">CALLING ALL ELVES!</p>
       <div class="briefing-welcome-progress" aria-label="Onboarding step 1 of 4"><i class="active"></i><i></i><i></i><i></i></div>
       <div class="briefing-welcome-intro"><h1><span class="line-1">UH OH!</span><span class="line-2">SANTA'S SLEIGH</span><span class="line-3">HAS BROKEN DOWN!</span></h1></div>
-      <div class="briefing-welcome-art"><img src="./assets/mission-briefing-santa.webp" alt="Santa waving with his sack of presents"></div>
+      <div class="briefing-welcome-art"><img src="./assets/mission-briefing-santa.webp?v=35281f5265d02f241afa" alt="Santa waving with his sack of presents"></div>
       <p class="briefing-welcome-description"><span>It’s stuck at Silverstone,</span><span>and Christmas is just around the corner.</span><span>Join Santa’s pit crew,</span><span>take on 12 pit stop challenges and</span><span>help get him back to the North Pole in time!</span></p>
       <button type="button" class="btn primary wide briefing-welcome-cta" data-onboard="location"><span>JOIN THE PIT CREW</span></button>
     </div></section>`;
@@ -1298,8 +1298,8 @@
       <h1 class="location-permission-title"><span>LET’S FIND</span><span>YOUR POSITION</span><span>ON THE CIRCUIT!</span></h1>
       <p class="location-permission-description"><span>Enable location so we can track your journey,</span><span>find your next pit stop and unlock challenges</span><span>as you travel around Silverstone.</span></p>
       <div class="location-permission-benefits" aria-label="Location benefits">
-        <div class="location-permission-benefit"><span class="location-permission-icon"><img src="./assets/location-circuit-official-guide.webp" alt="" aria-hidden="true"></span><span>See how far it is to your next pit stop</span></div>
-        <div class="location-permission-benefit"><span class="location-permission-icon"><img src="./assets/north-pole-flag-brand.webp" alt="" aria-hidden="true"></span><span>Challenges unlock as you drive past</span></div>
+        <div class="location-permission-benefit"><span class="location-permission-icon"><img src="./assets/location-circuit-official-guide.webp?v=bfa8561d35ce03c1980c" alt="" aria-hidden="true"></span><span>See how far it is to your next pit stop</span></div>
+        <div class="location-permission-benefit"><span class="location-permission-icon"><img src="./assets/north-pole-flag-brand.webp?v=586af605b60b46089041" alt="" aria-hidden="true"></span><span>Challenges unlock as you drive past</span></div>
       </div>
       <div class="location-permission-actions">
         <button type="button" class="btn primary wide location-permission-cta" data-location="request"><span>ENABLE LOCATION</span></button>
@@ -1333,7 +1333,7 @@
         <div class="elf-onboard-progress" aria-label="Onboarding step 3 of 4"><i class="complete"></i><i class="complete"></i><i class="active"></i><i></i></div>
         <h1 class="elf-onboard-title"><span>TURN UP THE</span><span>CHRISTMAS MAGIC!</span></h1>
         <div class="elf-onboard-art" aria-label="Christmas bell">
-          <div class="elf-onboard-portrait"><img src="./assets/mission-audio-bell.webp" alt=""></div>
+          <div class="elf-onboard-portrait"><img src="./assets/mission-audio-bell.webp?v=bdc47d4b7faccff40b05" alt=""></div>
         </div>
         <p class="elf-onboard-description">Enable audio to hear mission transmissions, music and sound effects as you travel around Silverstone.</p>
         <button type="button" class="btn primary wide elf-onboard-primary" data-elf-onboard="enable"><span>ENABLE AUDIO</span></button>
@@ -1373,7 +1373,7 @@
       const playable=status==='AVAILABLE'||status==='IN RANGE';
       const interaction=playable?` data-open-mission="${cp.id}" role="button" tabindex="0" aria-label="Open ${cp.name}"`:'';
       const isCareBearsPartner=cp.id==='power'||cp.id==='spirit';
-      const partnerCopy=isCareBearsPartner?'<div class="mission-partner-line"><img class="care-bears-index-heart" src="./assets/care-bears-heart-red.webp" alt="Care Bears"><span>IN PARTNERSHIP WITH<br>CARE BEARS</span></div>':'';
+      const partnerCopy=isCareBearsPartner?'<div class="mission-partner-line"><img class="care-bears-index-heart" src="./assets/care-bears-heart-red.webp?v=6cac7e60cf1a59ec70d4" alt="Care Bears"><span>IN PARTNERSHIP WITH<br>CARE BEARS</span></div>':'';
       return `<div class="mission-row panel ${status==='COMPLETE'?'done':''} ${status==='AVAILABLE'?'available':''} ${playable?'interactive':''} ${isCareBearsPartner?'partner-row':''}"${interaction}><div class="mission-index">${cp.mc.replace('MC-','')}</div><div class="mission-row-copy"><div class="kicker">${cp.location}</div><h3>${cp.id==='spirit'?'CHRISTMAS SPIRIT<br>CHARGING STATION':cp.name}</h3>${partnerCopy}</div><div class="row-action"><div class="row-status">${status}</div></div></div>`;
     }).join('');
     return `<section class="missions-log"><div class="missions-feed-viewport"><div class="missions-feed-scroll"><div class="list missions-list">${rows}</div></div></div></section>`;
@@ -1407,8 +1407,8 @@
     return `<section class="sleigh-card sleigh-rebuild-redesign" aria-label="Santa's sleigh rebuild">
       <header class="sleigh-rebuild-heading"><div class="kicker">IN THE GARAGE</div><h1>HOW’S THE<br>SLEIGH?</h1></header>
       <div class="sleigh-reveal-frame" role="img" aria-label="Santa's sleigh ${r}% restored, with repaired sections revealed in colour">
-        <img class="sleigh-reveal-grey" src="./assets/north-pole-brand-sleigh.webp" alt="" aria-hidden="true">
-        <img class="sleigh-reveal-colour" src="./assets/north-pole-brand-sleigh.webp" alt="" aria-hidden="true" style="clip-path:inset(0 ${100-r}% 0 0)">
+        <img class="sleigh-reveal-grey" src="./assets/north-pole-brand-sleigh.webp?v=7e8fe2e7b520cb176cfa" alt="" aria-hidden="true">
+        <img class="sleigh-reveal-colour" src="./assets/north-pole-brand-sleigh.webp?v=7e8fe2e7b520cb176cfa" alt="" aria-hidden="true" style="clip-path:inset(0 ${100-r}% 0 0)">
       </div>
       <div class="sleigh-progress-row"><div class="sleigh-progress-segments" role="progressbar" aria-label="Sleigh rebuild progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${r}">${bars}</div><strong class="sleigh-progress-number">${r}%</strong></div>
       <div class="sleigh-repair-viewport"><div class="sleigh-repair-list" role="region" aria-label="Sleigh systems" tabindex="0"><div class="sleigh-repair-rows">${steps}</div></div><div class="sleigh-scroll-track" aria-hidden="true"><div class="sleigh-scroll-thumb"></div></div></div>
@@ -1440,10 +1440,10 @@
     const gpsOn=state.mode==='live'&&state.gpsEnabled!==false;
     const streamReady=Boolean(ELF_STREAM_URL);
     const radioButton=state.elfUnlocked
-      ? `<button class="mission-setting-toggle radio-setting ${state.elfAudioOn?'on':'off'}" id="elfAudioToggle" data-elf-audio aria-pressed="${state.elfAudioOn?'true':'false'}" aria-label="ELF FM ${state.elfAudioOn?'on':'off'}" ${streamReady?'':'aria-disabled="true"'}><span class="mission-setting-icon"><img src="./assets/radio-setting-icon.svg" alt=""></span><span class="mission-setting-copy"><span>ELF FM</span></span></button>`
-      : `<button class="mission-setting-toggle radio-setting off" data-tune-elf aria-pressed="false" aria-label="Tune ELF FM"><span class="mission-setting-icon"><img src="./assets/radio-setting-icon.svg" alt=""></span><span class="mission-setting-copy"><span>ELF FM</span></span></button>`;
+      ? `<button class="mission-setting-toggle radio-setting ${state.elfAudioOn?'on':'off'}" id="elfAudioToggle" data-elf-audio aria-pressed="${state.elfAudioOn?'true':'false'}" aria-label="ELF FM ${state.elfAudioOn?'on':'off'}" ${streamReady?'':'aria-disabled="true"'}><span class="mission-setting-icon"><img src="./assets/radio-setting-icon.svg?v=c3735958a77674ccb7e1" alt=""></span><span class="mission-setting-copy"><span>ELF FM</span></span></button>`
+      : `<button class="mission-setting-toggle radio-setting off" data-tune-elf aria-pressed="false" aria-label="Tune ELF FM"><span class="mission-setting-icon"><img src="./assets/radio-setting-icon.svg?v=c3735958a77674ccb7e1" alt=""></span><span class="mission-setting-copy"><span>ELF FM</span></span></button>`;
     const gpsClass=state.mode==='demo'?'off':gpsOn?'on':'off';
-    const settings=`<section class="mission-settings panel"><div class="mission-settings-head"><div class="kicker">Mission Settings</div></div><div class="mission-settings-grid" style="grid-template-columns:repeat(${SHOW_ELF_FM_SETTING?3:2},minmax(0,1fr))"><div class="mission-setting-toggle mission-setting-status ${gpsClass}" aria-label="GPS Location ${state.mode==='demo'?'off':gpsOn?'active':state.gpsCondition.toLowerCase()}"><span class="mission-setting-icon"><img src="./assets/radar-setup-icon.svg" alt=""></span><span class="mission-setting-copy"><span>GPS Location</span></span></div><button class="mission-setting-toggle ${state.audio?'on':'off'}" data-mission-audio-setting aria-pressed="${state.audio?'true':'false'}" aria-label="Mission Audio ${state.audio?'on':'off'}"><span class="mission-setting-icon">${settingAudioIcon()}</span><span class="mission-setting-copy"><span>Mission Audio</span></span></button>${SHOW_ELF_FM_SETTING?radioButton:''}</div></section>`;
+    const settings=`<section class="mission-settings panel"><div class="mission-settings-head"><div class="kicker">Mission Settings</div></div><div class="mission-settings-grid" style="grid-template-columns:repeat(${SHOW_ELF_FM_SETTING?3:2},minmax(0,1fr))"><div class="mission-setting-toggle mission-setting-status ${gpsClass}" aria-label="GPS Location ${state.mode==='demo'?'off':gpsOn?'active':state.gpsCondition.toLowerCase()}"><span class="mission-setting-icon"><img src="./assets/radar-setup-icon.svg?v=4aee56f1bfe79a39d272" alt=""></span><span class="mission-setting-copy"><span>GPS Location</span></span></div><button class="mission-setting-toggle ${state.audio?'on':'off'}" data-mission-audio-setting aria-pressed="${state.audio?'true':'false'}" aria-label="Mission Audio ${state.audio?'on':'off'}"><span class="mission-setting-icon">${settingAudioIcon()}</span><span class="mission-setting-copy"><span>Mission Audio</span></span></button>${SHOW_ELF_FM_SETTING?radioButton:''}</div></section>`;
     const feedBody=feed||'<div class="comms-empty panel">No transmissions received.</div>';
     return `${settings}<section class="comms-feed"><div class="comms-section-title"><span>Message Feed</span></div><div class="comms-feed-viewport"><div class="comms-feed-scroll">${feedBody}</div></div></section>`;
   }
@@ -1459,7 +1459,7 @@
       return `<div class="mission-head diagnostics-head diagnostics-head--santa"><div class="meta"><div class="kicker">${label}</div><button class="linkbtn" data-exit-mission>Exit Mission</button></div><h1><span>SANTA’S</span><span>PARC FERMÉ</span></h1><p class="support-copy"><span>All racing cars get checked in parc fermé, and Santa’s sleigh is no different! Scan every part.</span></p></div>`;
     }
     if(cp.type==='diagnostics'){
-      return `<div class="mission-head diagnostics-head"><div class="meta"><div class="kicker">${label}</div><button class="linkbtn" data-exit-mission>Exit Mission</button></div><div class="diagnostics-brand"><img src="./assets/audi-rings-2026.webp" alt="Audi"></div><h1>${cp.name}</h1><p class="support-copy">${missionInstruction(cp.type)}</p></div>`;
+      return `<div class="mission-head diagnostics-head"><div class="meta"><div class="kicker">${label}</div><button class="linkbtn" data-exit-mission>Exit Mission</button></div><div class="diagnostics-brand"><img src="./assets/audi-rings-2026.webp?v=faa3b21120def041cdf3" alt="Audi"></div><h1>${cp.name}</h1><p class="support-copy">${missionInstruction(cp.type)}</p></div>`;
     }
     if(cp.type==='activation'){
       return `<div class="mission-head mc01-head"><div class="meta"><div class="kicker">${label}</div><button class="linkbtn" data-exit-mission>Exit Mission</button></div><h1>${cp.name}</h1><p class="support-copy"><span>Uh-oh, Santa's sleigh has run out of battery!</span><span>Connect to the circuit and power it back up.</span></p></div>`;
@@ -1513,7 +1513,7 @@
     // Only the twelve circuit activations show the shared multiplayer indicator.
     const multiplayer=cp.id!=='elf-radio'&&Math.max(1,Number(state.pitCrewPlayers)||1)>1;
     const turn=state.missionPlayerTurnId===id?Math.max(1,Math.min(Number(state.pitCrewPlayers)||1,Number(state.missionPlayerTurn)||1)):1;
-    const indicator=multiplayer?`<div class="mission-player-turn" aria-label="Player ${turn}"><span class="mission-player-turn-elf" aria-hidden="true"><img src="./assets/pit-crew-santa-helmet-guide.png" alt=""></span><span>PLAYER ${turn}</span></div>`:'';
+    const indicator=multiplayer?`<div class="mission-player-turn" aria-label="Player ${turn}"><span class="mission-player-turn-elf" aria-hidden="true"><img src="./assets/pit-crew-santa-helmet-guide.png?v=d91acb2eed118fba7f50" alt=""></span><span>PLAYER ${turn}</span></div>`:'';
     // Insert the shared capsule as the first child of the existing game box.
     // Each game's own progress header/markers therefore follow underneath it;
     // when a completion/changeover replaces missionContent, the capsule leaves
@@ -1553,14 +1553,14 @@
     }).join('');
     return `<div class="mission-instrument panel mc01-panel mc01-brand-panel" id="mc01Activation" data-stage="detected">
       <div class="mc01-readout mc01-readout-top">
-        <span class="mc01-bolt" aria-hidden="true"><img src="./assets/system-power.svg" alt=""></span>
+        <span class="mc01-bolt" aria-hidden="true"><img src="./assets/system-power.svg?v=6584687ab931748cf6fc" alt=""></span>
         <div class="mc01-readout-copy"><span id="mc01StateLabel">Circuit Link</span><strong id="mc01State">Signal Detected</strong></div>
         <div class="mc01-signal-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       </div>
       <div class="mc01-track-stage" aria-label="Silverstone circuit with installation markers appearing as energy transfers">
         <div class="mc01-restored-track-energy" aria-hidden="true"></div>
         <svg class="mc01-branded-circuit" viewBox="0 0 210 126" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-          <image href="./assets/f1-circuit-red-keyline.svg" width="210" height="126" preserveAspectRatio="xMidYMid meet"></image>
+          <image href="./assets/f1-circuit-red-keyline.svg?v=bb53380ef2d50028c942" width="210" height="126" preserveAspectRatio="xMidYMid meet"></image>
         </svg>
         <svg class="mc01-marker-overlay" viewBox="0 0 210 126" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           ${installationMarkers}
@@ -1576,12 +1576,12 @@
 
   function diagnosticsBody(){
     const sensors=[
-      {name:'AERO',key:'aero',icon:'./assets/parc-ferme-aero.webp',viz:`<div class="mc02-icon mc02-icon-aero"><svg class="mc02-svg mc02-aero-svg" viewBox="0 0 210 126" aria-hidden="true"><path class="mc02-aero-frame-path" d="M27.16,11.07V120.66h6V17.08h6V120.64h6V17.08H164.74V120.64h6V17.08h6V120.66h6V11.07ZM49.7,34H160.2V28H49.7Z"/><path class="mc02-aero-ring-path" d="M105,41.51a39.27,39.27,0,1,0,39.27,39.26A39.3,39.3,0,0,0,105,41.51Zm0,72.88a33.62,33.62,0,1,1,33.62-33.62A33.66,33.66,0,0,1,105,114.39Z"/><g class="mc02-aero-fan-group"><path class="mc02-aero-blades-path" d="M105,114.39m14.35-27.73c-1.41.32-4.52.71-6.84-1.35a8.56,8.56,0,0,0,1-2.37c4.32-1.43,10.41-4.22,11.17-12,.86-8.82-8-15.09-14.52-16.73-3.49-.87-6.91.35-8.5,3.05-1.5,2.55-1,5.67,1.27,8.12,1,1.06,2.87,3.56,2.26,6.6H105a8.88,8.88,0,0,0-2.38.33c-3.4-3-8.85-6.9-16-3.68-8.07,3.67-9.09,14.46-7.23,21,1,3.45,3.76,5.8,6.89,5.83h.06c2.94,0,5.36-2,6.34-5.16.42-1.38,1.64-4.26,4.58-5.25a9.18,9.18,0,0,0,1.56,2c-.92,4.45-1.55,11.12,4.79,15.65A12.39,12.39,0,0,0,111,105c5.55,0,11.2-3.17,14.41-6.5,2.5-2.58,3.15-6.15,1.61-8.88S122.62,85.9,119.35,86.66Zm-23-7.24c-4.87,1.25-7.82,5.32-9,9.19-.08.27-.4,1.16-.94,1.16h0c-.41,0-1.15-.47-1.51-1.74-1.1-3.81-1-11.91,4.13-14.25,3.39-1.54,6.13-.29,8.85,1.91A8.6,8.6,0,0,0,96.33,79.42Zm10.19-19.27c.2-.35,1-.76,2.26-.44,3.85,1,10.82,5.09,10.27,10.7-.36,3.71-2.81,5.45-6.07,6.71a8.86,8.86,0,0,0-2.47-3.18c1.35-4.85-.7-9.43-3.46-12.39C106.85,61.34,106.24,60.62,106.52,60.15Zm-5.37,20.62A3.85,3.85,0,1,1,105,84.62,3.85,3.85,0,0,1,101.15,80.77Zm20.2,13.81c-2.76,2.85-9.82,6.82-14.41,3.54-3-2.16-3.31-5.16-2.77-8.6.27,0,.55,0,.83,0a8.71,8.71,0,0,0,3.16-.6c3.52,3.6,8.52,4.1,12.46,3.2.28-.07,1.21-.24,1.48.24S122.27,93.63,121.35,94.58Z"/></g></svg></div>`},
-      {name:'STABILITY',key:'stability',icon:'./assets/parc-ferme-stability.webp',viz:`<div class="mc02-icon mc02-icon-stability"><span class="mc02-layer mc02-stability-car"></span><span class="mc02-layer mc02-stability-headlights"></span></div>`},
-      {name:'POWER',key:'power',icon:'./assets/parc-ferme-power.webp',viz:`<div class="mc02-icon mc02-icon-power"><svg class="mc02-svg mc02-power-svg" viewBox="0 0 210 126" aria-hidden="true"><path class="mc02-power-gauge-path" d="M105,15.05A72.14,72.14,0,0,0,32.93,87.11a73,73,0,0,0,.77,10.57l.44,3,21.67-3.09-.84-6L39.28,93.82c-.22-2.22-.34-4.47-.34-6.71a65.69,65.69,0,0,1,13.47-39.9L64.67,57.39l3.85-4.63L56.26,42.58a65.89,65.89,0,0,1,45.86-21.44v16h6v-16a65.93,65.93,0,0,1,45.6,21.43L139.11,54.7,141.05,57a47.1,47.1,0,0,1,10.41,36.91l-.64,3.16,25,3.59.44-3a73.21,73.21,0,0,0,.77-10.58A72.15,72.15,0,0,0,105,15.05Z"/><g class="mc02-power-needle-group"><path class="mc02-power-needle-path" d="M171.32,117.08l-64-35.21.06,0-.12,0A5.77,5.77,0,0,0,99.39,89a5.89,5.89,0,0,0,3.16,3.34L170.41,119a1.08,1.08,0,0,0,.91-2Z"/></g></svg></div>`},
-      {name:'CONTROL',key:'control',icon:'./assets/parc-ferme-control.webp',viz:`<div class="mc02-icon mc02-icon-control"><span class="mc02-layer mc02-control-wheel"></span><span class="mc02-layer mc02-control-ring"></span></div>`},
-      {name:'TRACTION',key:'traction',icon:'./assets/parc-ferme-traction.webp',viz:`<div class="mc02-icon mc02-icon-traction"><span class="mc02-layer mc02-traction-car"></span><span class="mc02-layer mc02-traction-skids"></span><span class="mc02-layer mc02-traction-shine"></span></div>`},
-      {name:'RESPONSE',key:'response',icon:'./assets/parc-ferme-response.webp',viz:`<div class="mc02-icon mc02-icon-response"><span class="mc02-layer mc02-response-cones"></span><span class="mc02-layer mc02-response-arrow"></span><span class="mc02-layer mc02-response-shine"></span></div>`}
+      {name:'AERO',key:'aero',icon:'./assets/parc-ferme-aero.webp?v=8a2e2e9e8e326116cb3a',viz:`<div class="mc02-icon mc02-icon-aero"><svg class="mc02-svg mc02-aero-svg" viewBox="0 0 210 126" aria-hidden="true"><path class="mc02-aero-frame-path" d="M27.16,11.07V120.66h6V17.08h6V120.64h6V17.08H164.74V120.64h6V17.08h6V120.66h6V11.07ZM49.7,34H160.2V28H49.7Z"/><path class="mc02-aero-ring-path" d="M105,41.51a39.27,39.27,0,1,0,39.27,39.26A39.3,39.3,0,0,0,105,41.51Zm0,72.88a33.62,33.62,0,1,1,33.62-33.62A33.66,33.66,0,0,1,105,114.39Z"/><g class="mc02-aero-fan-group"><path class="mc02-aero-blades-path" d="M105,114.39m14.35-27.73c-1.41.32-4.52.71-6.84-1.35a8.56,8.56,0,0,0,1-2.37c4.32-1.43,10.41-4.22,11.17-12,.86-8.82-8-15.09-14.52-16.73-3.49-.87-6.91.35-8.5,3.05-1.5,2.55-1,5.67,1.27,8.12,1,1.06,2.87,3.56,2.26,6.6H105a8.88,8.88,0,0,0-2.38.33c-3.4-3-8.85-6.9-16-3.68-8.07,3.67-9.09,14.46-7.23,21,1,3.45,3.76,5.8,6.89,5.83h.06c2.94,0,5.36-2,6.34-5.16.42-1.38,1.64-4.26,4.58-5.25a9.18,9.18,0,0,0,1.56,2c-.92,4.45-1.55,11.12,4.79,15.65A12.39,12.39,0,0,0,111,105c5.55,0,11.2-3.17,14.41-6.5,2.5-2.58,3.15-6.15,1.61-8.88S122.62,85.9,119.35,86.66Zm-23-7.24c-4.87,1.25-7.82,5.32-9,9.19-.08.27-.4,1.16-.94,1.16h0c-.41,0-1.15-.47-1.51-1.74-1.1-3.81-1-11.91,4.13-14.25,3.39-1.54,6.13-.29,8.85,1.91A8.6,8.6,0,0,0,96.33,79.42Zm10.19-19.27c.2-.35,1-.76,2.26-.44,3.85,1,10.82,5.09,10.27,10.7-.36,3.71-2.81,5.45-6.07,6.71a8.86,8.86,0,0,0-2.47-3.18c1.35-4.85-.7-9.43-3.46-12.39C106.85,61.34,106.24,60.62,106.52,60.15Zm-5.37,20.62A3.85,3.85,0,1,1,105,84.62,3.85,3.85,0,0,1,101.15,80.77Zm20.2,13.81c-2.76,2.85-9.82,6.82-14.41,3.54-3-2.16-3.31-5.16-2.77-8.6.27,0,.55,0,.83,0a8.71,8.71,0,0,0,3.16-.6c3.52,3.6,8.52,4.1,12.46,3.2.28-.07,1.21-.24,1.48.24S122.27,93.63,121.35,94.58Z"/></g></svg></div>`},
+      {name:'STABILITY',key:'stability',icon:'./assets/parc-ferme-stability.webp?v=e8328c33d2af43f88510',viz:`<div class="mc02-icon mc02-icon-stability"><span class="mc02-layer mc02-stability-car"></span><span class="mc02-layer mc02-stability-headlights"></span></div>`},
+      {name:'POWER',key:'power',icon:'./assets/parc-ferme-power.webp?v=b1090f35525780368cf4',viz:`<div class="mc02-icon mc02-icon-power"><svg class="mc02-svg mc02-power-svg" viewBox="0 0 210 126" aria-hidden="true"><path class="mc02-power-gauge-path" d="M105,15.05A72.14,72.14,0,0,0,32.93,87.11a73,73,0,0,0,.77,10.57l.44,3,21.67-3.09-.84-6L39.28,93.82c-.22-2.22-.34-4.47-.34-6.71a65.69,65.69,0,0,1,13.47-39.9L64.67,57.39l3.85-4.63L56.26,42.58a65.89,65.89,0,0,1,45.86-21.44v16h6v-16a65.93,65.93,0,0,1,45.6,21.43L139.11,54.7,141.05,57a47.1,47.1,0,0,1,10.41,36.91l-.64,3.16,25,3.59.44-3a73.21,73.21,0,0,0,.77-10.58A72.15,72.15,0,0,0,105,15.05Z"/><g class="mc02-power-needle-group"><path class="mc02-power-needle-path" d="M171.32,117.08l-64-35.21.06,0-.12,0A5.77,5.77,0,0,0,99.39,89a5.89,5.89,0,0,0,3.16,3.34L170.41,119a1.08,1.08,0,0,0,.91-2Z"/></g></svg></div>`},
+      {name:'CONTROL',key:'control',icon:'./assets/parc-ferme-control.webp?v=042662babdf51692876d',viz:`<div class="mc02-icon mc02-icon-control"><span class="mc02-layer mc02-control-wheel"></span><span class="mc02-layer mc02-control-ring"></span></div>`},
+      {name:'TRACTION',key:'traction',icon:'./assets/parc-ferme-traction.webp?v=2fb15a7a7fcceae1f55b',viz:`<div class="mc02-icon mc02-icon-traction"><span class="mc02-layer mc02-traction-car"></span><span class="mc02-layer mc02-traction-skids"></span><span class="mc02-layer mc02-traction-shine"></span></div>`},
+      {name:'RESPONSE',key:'response',icon:'./assets/parc-ferme-response.webp?v=15e9d9e27c67dc12efb8',viz:`<div class="mc02-icon mc02-icon-response"><span class="mc02-layer mc02-response-cones"></span><span class="mc02-layer mc02-response-arrow"></span><span class="mc02-layer mc02-response-shine"></span></div>`}
     ];
     return `<div class="mission-instrument panel diagnostics-panel"><section class="diag-progress-card"><div class="diag-progress-copy"><div class="diag-progress-label">PARTS CHECKED</div><div class="diag-progress-value" id="diagProgressValue">0/6</div></div><div class="diag-progress-track" aria-label="Parts checked progress">${Array.from({length:6},(_,i)=>`<i data-diag-progress="${i}"></i>`).join('')}</div></section><div class="sensor-grid diagnostics-grid">${sensors.map((x,i)=>`<button class="sensor parc-scan-card sensor-${x.key}" data-sensor="${i}" data-diagnostic="${x.key}"><strong class="parc-card-title">${x.name}</strong><span class="sensor-viz-shell"><img class="parc-icon-art" src="${x.icon}" alt="" aria-hidden="true"></span><span class="state">Tap to scan</span></button>`).join('')}</div><button class="btn primary wide parc-complete-cta" id="diagComplete" disabled><span>COMPLETE SCAN</span></button></div>`;
   }
@@ -1600,9 +1600,9 @@
           <line class="relay-hop-line" data-hop="4" x1="25" y1="125" x2="75" y2="125"></line>
         </svg>
         ${Array.from({length:5},(_,i)=>`<span class="relay-carrier-packet" data-carrier="${i}" aria-hidden="true"></span>`).join('')}
-        <div class="relay-cell relay-endpoint relay-origin"><span class="relay-radio-icon"><img src="./assets/relay-transmitter-icon.svg" alt="" aria-hidden="true"><b>TX</b></span><small>NORTH POLE</small></div>
+        <div class="relay-cell relay-endpoint relay-origin"><span class="relay-radio-icon"><img src="./assets/relay-transmitter-icon.svg?v=0a89064f049cc343f0c3" alt="" aria-hidden="true"><b>TX</b></span><small>NORTH POLE</small></div>
         ${[0,1,2,3].map(i=>`<div class="relay-cell relay-capture"><button class="relay-node ${i===0?'active':''}" data-relay="${i}" aria-label="Link ${i+1}"><span class="relay-target"></span><span class="relay-pulse"></span><span class="relay-core">${i+1}</span></button><small>LINK 0${i+1}</small></div>`).join('')}
-        <div class="relay-cell relay-endpoint relay-destination"><span class="relay-receiver-icon"><img src="./assets/relay-receiver-hi-spec.svg" alt="" aria-hidden="true"><b>RADIO</b></span><small>SANTA</small></div>
+        <div class="relay-cell relay-endpoint relay-destination"><span class="relay-receiver-icon"><img src="./assets/relay-receiver-hi-spec.svg?v=fda4dab2c4bd51f9d2fa" alt="" aria-hidden="true"><b>RADIO</b></span><small>SANTA</small></div>
       </div>
       <div class="visually-hidden" id="relayState" aria-live="polite">Relay 01 armed</div>
     </div>`;
@@ -1628,7 +1628,7 @@
           <div class="power-horizon-seam" aria-hidden="true"></div>
           <div class="power-speed-lines" aria-hidden="true">${Array.from({length:12},()=>'<i></i>').join('')}</div>
           <div class="power-car" id="powerCar">
-            <img class="power-car-sprite" src="./assets/reindeer-racing-line-f1-up.webp" alt="Top-down Silverstone F1 racing car facing forwards">
+            <img class="power-car-sprite" src="./assets/reindeer-racing-line-f1-up.webp?v=2e58232b066721aabb0d" alt="Top-down Silverstone F1 racing car facing forwards">
             <span class="power-exhaust power-exhaust-left"></span><span class="power-exhaust power-exhaust-right"></span>
           </div>
           <div class="power-burst" id="powerBurst" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -1652,7 +1652,7 @@
     ];
     const tankCells=side=>tankDefs.filter(tank=>tank.side===side).map(tank=>`<div class="spirit-tank-cell spirit-tank-${tank.key}" data-spirit-tank="${tank.side}-${tank.index}" data-spirit-color="${tank.key}" data-spirit-rgb="${tank.rgb}" data-spirit-hex="${tank.color}" style="--tank-rgb:${tank.rgb};--tank-color:${tank.color};" aria-label="${tank.name} storage tank">
       <span class="spirit-tank-energy"></span>
-      <button type="button" class="spirit-tank-power" data-spirit-charge="${tank.side}-${tank.index}" aria-label="Charge ${tank.name} tank"><span class="spirit-power-bolt" aria-hidden="true"><img src="./assets/care-bears-snowflake-${tank.snowflake}.webp" alt="" draggable="false"></span><span class="spirit-cell-state" aria-hidden="true">TAP TO FILL!</span></button>
+      <button type="button" class="spirit-tank-power" data-spirit-charge="${tank.side}-${tank.index}" aria-label="Charge ${tank.name} tank"><span class="spirit-power-bolt" aria-hidden="true"><img src="./assets/care-bears-snowflake-${tank.snowflake}.webp?v=0973d876ef86f41bb220" alt="" draggable="false"></span><span class="spirit-cell-state" aria-hidden="true">TAP TO FILL!</span></button>
     </div>`).join('');
     const stageDots=Array.from({length:8},(_,i)=>`<i data-spirit-stage-dot="${i}"></i>`).join('');
     return `<div class="mission-instrument panel spirit-panel spirit-panel--charging" id="spiritRig" data-stage="0">
@@ -1706,13 +1706,13 @@
       <div class="jingle-progress-head"><span>SPEED BOOSTS</span><strong id="jingleLockCount">0 / 3</strong></div>
       <div class="jingle-lock-track" aria-label="Speed boosts progress">${[1,2,3].map(i=>`<i class="${i===1?'is-next':''}" data-jingle-beam="${i}"></i>`).join('')}</div>
       <div class="jingle-arena is-awaiting-start" id="jingleArena" tabindex="0" role="application" aria-label="Sleigh Speed Straight game. Start the puck, then tap or slide horizontally to steer the paddle and direct the puck into each target.">
-        <div class="jingle-grid" aria-hidden="true"><img class="jingle-centre-mark" src="./assets/silverstone-s-mark.webp" alt=""></div>
+        <div class="jingle-grid" aria-hidden="true"><img class="jingle-centre-mark" src="./assets/silverstone-s-mark.webp?v=7698a9d3cdb8a7c5a432" alt=""></div>
         <div class="jingle-energy-rail rail-left" aria-hidden="true"><i></i></div>
         <div class="jingle-energy-rail rail-right" aria-hidden="true"><i></i></div>
         <div class="jingle-receiver" id="jingleReceiver" aria-hidden="true"><span></span><i></i></div>
         <div class="jingle-goal-flare" id="jingleGoalFlare" aria-hidden="true"></div>
         <div class="jingle-puck-trail" id="jinglePuckTrail" aria-hidden="true"></div>
-        <button type="button" class="jingle-puck is-ready" id="jinglePuck" aria-label="Start Sleigh Speed Straight"><i></i><img class="jingle-play-icon" src="./assets/video-play.svg" alt="" aria-hidden="true"><strong class="jingle-puck-countdown" id="jingleCountdown"></strong></button>
+        <button type="button" class="jingle-puck is-ready" id="jinglePuck" aria-label="Start Sleigh Speed Straight"><i></i><img class="jingle-play-icon" src="./assets/video-play.svg?v=38077caa95dfcb5c2ad7" alt="" aria-hidden="true"><strong class="jingle-puck-countdown" id="jingleCountdown"></strong></button>
         <div class="jingle-paddle" id="jinglePaddle" aria-hidden="true"><i></i></div>
         <div class="jingle-drag-prompt" id="jinglePrompt"><strong>TAP TO STEER</strong></div>
       </div>
@@ -1726,7 +1726,7 @@
         ${[1,2,3,4].map(i=>`<span class="lando-progress-segment ${i===1?'active':''}" data-lando-progress="${i}"></span>`).join('')}
       </div>
       <div class="lando-gantry-art" id="landoGantry" aria-label="Five column start light gantry with four stacked lamps">
-        <img src="./assets/lando-gantry.webp" alt="" aria-hidden="true">
+        <img src="./assets/lando-gantry.webp?v=a85cdf21f47a2d4dce97" alt="" aria-hidden="true">
         <div class="lando-light-overlay" aria-hidden="true">
           ${[0,1,2,3,4].map(col=>[0,1,2,3].map(row=>`<span class="lando-lamp" data-col="${col}" data-row="${row}"></span>`).join('')).join('')}
         </div>
@@ -1749,10 +1749,10 @@
         <div class="aurora-target-line" aria-hidden="true"></div>
         <div class="aurora-capture-gate" aria-hidden="true"><i></i></div>
         <div class="aurora-lock-pointer" aria-hidden="true"></div>
-        ${rings.map(key=>`<button type="button" class="aurora-ring aurora-ring-${key}" data-aurora-ring="${key}" aria-label="Lock ${key} navigation ring"><img src="./assets/aurora-ring-${key}.webp" alt="" aria-hidden="true"><span class="aurora-lock-notch" aria-hidden="true"></span></button>`).join('')}
+        ${rings.map(key=>`<button type="button" class="aurora-ring aurora-ring-${key}" data-aurora-ring="${key}" aria-label="Lock ${key} navigation ring"><img src="./assets/aurora-ring-${key}.webp?v=53a530e3779c79c0c871" alt="" aria-hidden="true"><span class="aurora-lock-notch" aria-hidden="true"></span></button>`).join('')}
         <div class="aurora-charge-pulse" aria-hidden="true"></div>
         <div class="aurora-final-wave" aria-hidden="true"></div>
-        <div class="aurora-compass" aria-hidden="true"><span><img class="aurora-compass-mark" src="./assets/north-star-brand-guide.webp" alt=""></span></div>
+        <div class="aurora-compass" aria-hidden="true"><span><img class="aurora-compass-mark" src="./assets/north-star-brand-guide.webp?v=4e62ed758f1d90cd5f7f" alt=""></span></div>
       </div>
       <button class="btn primary wide aurora-align-btn" type="button" id="auroraAlignBtn">TAP TO ALIGN</button>
       <div class="visually-hidden" id="auroraState" aria-live="polite">Align the active navigation ring with the North Pole axis.</div>
@@ -1802,7 +1802,7 @@
     </div>`;
   }
   function northernBody(){return `<div class="mission-instrument panel northern-panel northern-brand-panel" id="northernPanel">
-      <div class="northern-brand-sleigh-frame"><img src="./assets/north-pole-brand-sleigh.webp" alt="Santa's sleigh carrying presents, illustrated in the official Christmas at Silverstone brand style"></div>
+      <div class="northern-brand-sleigh-frame"><img src="./assets/north-pole-brand-sleigh.webp?v=7e8fe2e7b520cb176cfa" alt="Santa's sleigh carrying presents, illustrated in the official Christmas at Silverstone brand style"></div>
       <div class="northern-conditions" aria-label="Final flight conditions">
         <div class="northern-condition" data-flight-check="0"><span>ROUTE</span><strong>WAIT</strong></div>
         <div class="northern-condition" data-flight-check="1"><span>SKIES</span><strong>WAIT</strong></div>
@@ -1810,7 +1810,7 @@
       </div>
       <button class="btn primary wide northern-authorise-btn" id="authoriseFlight" disabled>
         <span class="northern-authorise-label">WAVE THE FLAG!</span>
-        <span class="northern-flag-icon" aria-hidden="true"><img src="./assets/north-pole-flag-brand.webp" alt=""></span>
+        <span class="northern-flag-icon" aria-hidden="true"><img src="./assets/north-pole-flag-brand.webp?v=586af605b60b46089041" alt=""></span>
       </button>
       <div class="visually-hidden" id="northernHint" aria-live="polite">Final flight checks in progress.</div>
     </div>`}
@@ -1980,7 +1980,7 @@
       const mc=document.getElementById('missionContent');
       if(!mc)return;
       mc.closest('.mission-shell')?.classList.add('mission-overlay-active');
-      mc.innerHTML=`<div class="mission-player-changeover panel" role="dialog" aria-modal="true" aria-labelledby="playerChangeTitle"><div class="mission-player-changeover-elf" aria-hidden="true"><img src="./assets/pit-crew-santa-helmet-guide.png" alt=""></div><h2 id="playerChangeTitle"><span>YOUR TURN</span><span>PLAYER ${turn+1}</span></h2><button type="button" class="btn primary wide mission-player-changeover-cta" id="playerChangeContinue"><span>CONTINUE</span></button></div>`;
+      mc.innerHTML=`<div class="mission-player-changeover panel" role="dialog" aria-modal="true" aria-labelledby="playerChangeTitle"><div class="mission-player-changeover-elf" aria-hidden="true"><img src="./assets/pit-crew-santa-helmet-guide.png?v=d91acb2eed118fba7f50" alt=""></div><h2 id="playerChangeTitle"><span>YOUR TURN</span><span>PLAYER ${turn+1}</span></h2><button type="button" class="btn primary wide mission-player-changeover-cta" id="playerChangeContinue"><span>CONTINUE</span></button></div>`;
       const next=document.getElementById('playerChangeContinue');
       next?.addEventListener('click',()=>{
         if(state.missionOpen!==id||state.missionPlayerTurnId!==id)return;
@@ -2273,7 +2273,7 @@
     el.className='mc01-energy-bloom northern-airborne-brand mc01-circuit-brand-bloom';
     el.setAttribute('role','status');
     el.setAttribute('aria-live','polite');
-    el.innerHTML=`<div class="mc01-bloom-field" aria-hidden="true"><i></i><i></i><i></i></div><div class="mc01-bloom-copy"><img class="mc01-bloom-mark" src="./assets/silverstone-s-mark.webp" alt=""><div class="kicker">Circuit Link</div><h1>Energy Transfer Complete</h1></div>`;
+    el.innerHTML=`<div class="mc01-bloom-field" aria-hidden="true"><i></i><i></i><i></i></div><div class="mc01-bloom-copy"><img class="mc01-bloom-mark" src="./assets/silverstone-s-mark.webp?v=7698a9d3cdb8a7c5a432" alt=""><div class="kicker">Circuit Link</div><h1>Energy Transfer Complete</h1></div>`;
     document.body.appendChild(el);
     mc01BloomEl=el;
     if(state.audio){
@@ -3358,7 +3358,7 @@
         finalHop?.classList.add('locked');
         radio?.classList.add('locked');
         const receiverIcon=radio?.querySelector('.relay-receiver-icon img');
-        if(receiverIcon)receiverIcon.src='./assets/relay-receiver-hi-spec-green.svg';
+        if(receiverIcon)receiverIcon.src='./assets/relay-receiver-hi-spec-green.svg?v=18e790188ff9d34e97ea';
         progressHead?.classList.add('is-complete');
         progressBars.forEach(bar=>bar.classList.add('complete'));
         stateEl.textContent='Radio linked. Incoming transmission.';
@@ -3828,7 +3828,7 @@
       {id:'white',name:'White',rgb:'247,250,255'}
     ];
 
-    const SNOWFLAKE_ASSETS=['./assets/care-bears-snowflake-1.webp','./assets/care-bears-snowflake-2.webp','./assets/care-bears-snowflake-3.webp','./assets/care-bears-snowflake-4.webp'];
+    const SNOWFLAKE_ASSETS=['./assets/care-bears-snowflake-1.webp?v=0973d876ef86f41bb220','./assets/care-bears-snowflake-2.webp?v=0973d876ef86f41bb220','./assets/care-bears-snowflake-3.webp?v=0973d876ef86f41bb220','./assets/care-bears-snowflake-4.webp?v=0973d876ef86f41bb220'];
     const TARGET_CAPTURES=8;
     let cleared=0;
     let finished=false;
@@ -5136,7 +5136,7 @@
         ringEls[key].classList.toggle('active',isActive);
         ringEls[key].classList.toggle('tracking',!isLocked&&!isActive);
         const ringArt=ringEls[key].querySelector('img');
-        if(ringArt)ringArt.src=isActive?'./assets/aurora-ring-active.webp':`./assets/aurora-ring-${key}.webp`;
+        if(ringArt)ringArt.src=isActive?'./assets/aurora-ring-active.webp?v=d5da62d110bd91bb4810':`./assets/aurora-ring-${key}.webp?v=53a530e3779c79c0c871`;
       });
       const active=activeKey();
       if(active)dial.dataset.activeRing=active;
@@ -5312,7 +5312,7 @@
   }
   function getLaplandVoice(){
     if(!laplandVoice){
-      laplandVoice=new Audio('./assets/lapland-chief-engineer.mp3');
+      laplandVoice=new Audio('./assets/lapland-chief-engineer.mp3?v=1bdda981c36b8f31ae84');
       laplandVoice.preload='auto';
       laplandVoice.volume=1;
       try{laplandVoice.load();}catch{}
@@ -5429,7 +5429,7 @@
     let discoLastFrame=-1;
     const discoSprite=new Image();
     discoSprite.decoding='async';
-    discoSprite.src='./assets/disco-ball-sprite.webp';
+    discoSprite.src='./assets/disco-ball-sprite.webp?v=aa679e2b696da1478777';
     const drawDiscoFrame=frame=>{
       if(!(discoVisual instanceof HTMLCanvasElement)||!discoSprite.complete||!discoSprite.naturalWidth)return;
       const ctx=discoVisual.getContext('2d');
@@ -5600,7 +5600,7 @@
 
   function getNorthernFlybyAudio(){
     if(!northernFlybyAudio){
-      northernFlybyAudio=new Audio('./assets/santa-sleigh-flyby.mp3');
+      northernFlybyAudio=new Audio('./assets/santa-sleigh-flyby.mp3?v=b00fcf968db7921d050c');
       northernFlybyAudio.preload='auto';
       northernFlybyAudio.volume=.95;
     }
@@ -5609,7 +5609,7 @@
 
   function getNorthernSantaAudio(){
     if(!northernSantaAudio){
-      northernSantaAudio=new Audio('./assets/northern-santa-final.mp3');
+      northernSantaAudio=new Audio('./assets/northern-santa-final.mp3?v=5a160c4d3d4f4588b71c');
       northernSantaAudio.preload='auto';
       northernSantaAudio.volume=.92;
     }
@@ -5722,7 +5722,7 @@
     el.className='mc01-energy-bloom northern-airborne-brand';
     el.setAttribute('role','status');
     el.setAttribute('aria-live','polite');
-    el.innerHTML=`<div class="mc01-bloom-field" aria-hidden="true"><i></i><i></i><i></i></div><div class="mc01-bloom-copy northern-airborne-copy"><img class="mc01-bloom-mark northern-airborne-mark" src="./assets/silverstone-s-mark.webp" alt=""><div class="kicker">SANTA-1</div><h1>AIRBORNE</h1></div>`;
+    el.innerHTML=`<div class="mc01-bloom-field" aria-hidden="true"><i></i><i></i><i></i></div><div class="mc01-bloom-copy northern-airborne-copy"><img class="mc01-bloom-mark northern-airborne-mark" src="./assets/silverstone-s-mark.webp?v=7698a9d3cdb8a7c5a432" alt=""><div class="kicker">SANTA-1</div><h1>AIRBORNE</h1></div>`;
     document.body.appendChild(el);northernTakeoverEl=el;
     // Put the transmission behind the takeover before its fade begins so
     // the authorisation screen never flashes back between states.
@@ -5808,84 +5808,84 @@
   // Warm all referenced guest artwork during onboarding, without blocking render or audio.
   // Keep the retired service worker retired; use the browser's ordinary image cache.
   const missionImagePreloads = [
-    "./assets/brand/christmas-at-silverstone-master-light.svg",
-    "./assets/mission-briefing-santa.webp",
-    "./assets/location-circuit-official-guide.webp",
-    "./assets/north-pole-flag-brand.webp",
-    "./assets/mission-audio-bell.webp",
-    "./assets/sleigh-stage-1.webp",
-    "./assets/radar-bezel.webp",
-    "./assets/f1-circuit.svg",
-    "./assets/f1-circuit-red-keyline.svg",
-    "./assets/pit-crew-santa-helmet-guide.png",
-    "./assets/nav-sleigh.svg",
-    "./assets/checkmark-icon.svg",
-    "./assets/silverstone-s-mark.webp",
-    "./assets/mission-briefing-icon.svg",
-    "./assets/radar-setup-icon.svg",
-    "./assets/radio-setting-icon.svg",
-    "./assets/system-circuitry.svg",
-    "./assets/system-comms.svg",
-    "./assets/system-control.svg",
-    "./assets/system-core.svg",
-    "./assets/system-diagnostic.svg",
-    "./assets/system-guidance.svg",
-    "./assets/system-navigation.svg",
-    "./assets/system-power.svg",
-    "./assets/system-propulsion.svg",
-    "./assets/system-response.svg",
-    "./assets/north-pole-brand-sleigh.webp",
-    "./assets/care-bears-heart-red.webp",
-    "./assets/audi-rings-2026.webp",
-    "./assets/aurora-ring-active.webp",
-    "./assets/aurora-ring-inner.webp",
-    "./assets/aurora-ring-middle.webp",
-    "./assets/aurora-ring-outer.webp",
-    "./assets/aurora-sky.webp",
-    "./assets/care-bears-logo.png",
-    "./assets/care-bears-snowflake-1.webp",
-    "./assets/care-bears-snowflake-2.webp",
-    "./assets/care-bears-snowflake-3.webp",
-    "./assets/care-bears-snowflake-4.webp",
-    "./assets/mc02-control-mid-ring.svg",
-    "./assets/mc02-response-arrow.svg",
-    "./assets/mc02-response-cones.svg",
-    "./assets/mc02-stability-front-car.svg",
-    "./assets/mc02-stability-headlights.svg",
-    "./assets/mc02-traction-car.svg",
-    "./assets/mc02-traction-skids.svg",
-    "./assets/parc-ferme-aero.webp",
-    "./assets/parc-ferme-control.webp",
-    "./assets/parc-ferme-power.webp",
-    "./assets/parc-ferme-response.webp",
-    "./assets/parc-ferme-stability.webp",
-    "./assets/parc-ferme-traction.webp",
-    "./assets/power-car.webp",
-    "./assets/power-grass.webp",
-    "./assets/power-road.webp",
-    "./assets/power-sky.webp",
-    "./assets/reindeer-racing-line-f1-up.webp",
-    "./assets/relay-receiver-hi-spec-green.svg",
-    "./assets/relay-receiver-hi-spec.svg",
-    "./assets/relay-transmitter-icon.svg",
-    "./assets/sleigh-stage-2.webp",
-    "./assets/sleigh-stage-3.webp",
-    "./assets/sleigh-stage-4.webp",
-    "./assets/sleigh-stage-5.webp",
-    "./assets/escapade-logo.png?v=1",
-    "./assets/lando-gantry.webp",
-    "./assets/disco-ball-sprite.webp",
-    "./assets/las-vegas-logo-white.svg",
-    "./assets/north-star-brand-guide.webp",
-    "./assets/brand/christmas-at-silverstone-compact-dark.svg",
-    "./assets/brand/christmas-at-silverstone-compact-light.svg",
-    "./assets/brand/christmas-at-silverstone-master-dark.svg",
-    "./assets/brand/christmas-at-silverstone-secondary-dark.svg",
-    "./assets/brand/christmas-at-silverstone-secondary-light.svg",
-    "./assets/hi-spec-design.svg",
-    "./assets/video-play-triangle-white.svg",
-    "./assets/video-play-white.svg",
-    "./assets/video-play.svg",
+    "./assets/brand/christmas-at-silverstone-master-light.svg?v=cb73455d8e23172b46b9",
+    "./assets/mission-briefing-santa.webp?v=35281f5265d02f241afa",
+    "./assets/location-circuit-official-guide.webp?v=bfa8561d35ce03c1980c",
+    "./assets/north-pole-flag-brand.webp?v=586af605b60b46089041",
+    "./assets/mission-audio-bell.webp?v=bdc47d4b7faccff40b05",
+    "./assets/sleigh-stage-1.webp?v=c9f29984986906781315",
+    "./assets/radar-bezel.webp?v=d7e55c67f89a114f3834",
+    "./assets/f1-circuit.svg?v=fe94f1c07d497bdc8a79",
+    "./assets/f1-circuit-red-keyline.svg?v=bb53380ef2d50028c942",
+    "./assets/pit-crew-santa-helmet-guide.png?v=d91acb2eed118fba7f50",
+    "./assets/nav-sleigh.svg?v=c9e90064f447441fbb10",
+    "./assets/checkmark-icon.svg?v=2f35394f49716cdc72ae",
+    "./assets/silverstone-s-mark.webp?v=7698a9d3cdb8a7c5a432",
+    "./assets/mission-briefing-icon.svg?v=fb5ebb3be2a60b2abee4",
+    "./assets/radar-setup-icon.svg?v=4aee56f1bfe79a39d272",
+    "./assets/radio-setting-icon.svg?v=c3735958a77674ccb7e1",
+    "./assets/system-circuitry.svg?v=d3c56aebf5e9d3c7f65d",
+    "./assets/system-comms.svg?v=274ce2f25230afb2fe38",
+    "./assets/system-control.svg?v=04217f8e979a98a9377e",
+    "./assets/system-core.svg?v=134c725afb93f749bb92",
+    "./assets/system-diagnostic.svg?v=d86de0fef1acaa96710d",
+    "./assets/system-guidance.svg?v=94bc8e998a8c63d224b6",
+    "./assets/system-navigation.svg?v=690c9b688224ca51244f",
+    "./assets/system-power.svg?v=6584687ab931748cf6fc",
+    "./assets/system-propulsion.svg?v=20d1eb1d51c149c61dc8",
+    "./assets/system-response.svg?v=06805329045d8568db43",
+    "./assets/north-pole-brand-sleigh.webp?v=7e8fe2e7b520cb176cfa",
+    "./assets/care-bears-heart-red.webp?v=6cac7e60cf1a59ec70d4",
+    "./assets/audi-rings-2026.webp?v=faa3b21120def041cdf3",
+    "./assets/aurora-ring-active.webp?v=d5da62d110bd91bb4810",
+    "./assets/aurora-ring-inner.webp?v=53a530e3779c79c0c871",
+    "./assets/aurora-ring-middle.webp?v=53a530e3779c79c0c871",
+    "./assets/aurora-ring-outer.webp?v=53a530e3779c79c0c871",
+    "./assets/aurora-sky.webp?v=b2a1a47816cbc620d26a",
+    "./assets/care-bears-logo.png?v=9c8a7c66685a1ac46cfb",
+    "./assets/care-bears-snowflake-1.webp?v=0973d876ef86f41bb220",
+    "./assets/care-bears-snowflake-2.webp?v=0973d876ef86f41bb220",
+    "./assets/care-bears-snowflake-3.webp?v=0973d876ef86f41bb220",
+    "./assets/care-bears-snowflake-4.webp?v=0973d876ef86f41bb220",
+    "./assets/mc02-control-mid-ring.svg?v=9a51337053da654d8a03",
+    "./assets/mc02-response-arrow.svg?v=167e3d1161564350a94f",
+    "./assets/mc02-response-cones.svg?v=134ba6634f333005bc83",
+    "./assets/mc02-stability-front-car.svg?v=58439f518707205dd1a2",
+    "./assets/mc02-stability-headlights.svg?v=de8b5825344ec3f9d195",
+    "./assets/mc02-traction-car.svg?v=e5ab1ae6b33d9a2f32dc",
+    "./assets/mc02-traction-skids.svg?v=fd59826e4d75354341c0",
+    "./assets/parc-ferme-aero.webp?v=8a2e2e9e8e326116cb3a",
+    "./assets/parc-ferme-control.webp?v=042662babdf51692876d",
+    "./assets/parc-ferme-power.webp?v=b1090f35525780368cf4",
+    "./assets/parc-ferme-response.webp?v=15e9d9e27c67dc12efb8",
+    "./assets/parc-ferme-stability.webp?v=e8328c33d2af43f88510",
+    "./assets/parc-ferme-traction.webp?v=2fb15a7a7fcceae1f55b",
+    "./assets/power-car.webp?v=cc24cc02e7dfac34a780",
+    "./assets/power-grass.webp?v=90584e742c0ea7f60c05",
+    "./assets/power-road.webp?v=abc3aca66c936169cf2d",
+    "./assets/power-sky.webp?v=ff1199bbff79e6037968",
+    "./assets/reindeer-racing-line-f1-up.webp?v=2e58232b066721aabb0d",
+    "./assets/relay-receiver-hi-spec-green.svg?v=18e790188ff9d34e97ea",
+    "./assets/relay-receiver-hi-spec.svg?v=fda4dab2c4bd51f9d2fa",
+    "./assets/relay-transmitter-icon.svg?v=0a89064f049cc343f0c3",
+    "./assets/sleigh-stage-2.webp?v=1d886c15d8ad41ac8f3e",
+    "./assets/sleigh-stage-3.webp?v=e5484a0da007810ea087",
+    "./assets/sleigh-stage-4.webp?v=4551155ad15237c1e41c",
+    "./assets/sleigh-stage-5.webp?v=25395113daec6a6dffa7",
+    "./assets/escapade-logo.png?v=2644ff060ae4151fa091",
+    "./assets/lando-gantry.webp?v=a85cdf21f47a2d4dce97",
+    "./assets/disco-ball-sprite.webp?v=aa679e2b696da1478777",
+    "./assets/las-vegas-logo-white.svg?v=b1ea655ca87c3aeb80f0",
+    "./assets/north-star-brand-guide.webp?v=4e62ed758f1d90cd5f7f",
+    "./assets/brand/christmas-at-silverstone-compact-dark.svg?v=e833b52a0ff3f8406764",
+    "./assets/brand/christmas-at-silverstone-compact-light.svg?v=da06d225fde2ff5a0697",
+    "./assets/brand/christmas-at-silverstone-master-dark.svg?v=0aa81252fe218cda3d4f",
+    "./assets/brand/christmas-at-silverstone-secondary-dark.svg?v=3880c7bcc5544509d5ab",
+    "./assets/brand/christmas-at-silverstone-secondary-light.svg?v=c9acbde4d0f19182be22",
+    "./assets/hi-spec-design.svg?v=451083c9c36870b9bea4",
+    "./assets/video-play-triangle-white.svg?v=bface4ce03a1d5786487",
+    "./assets/video-play-white.svg?v=9a0b9768072d6246872b",
+    "./assets/video-play.svg?v=38077caa95dfcb5c2ad7",
   ];
   function warmMissionImages(backgroundAudio){
     const queue=missionImagePreloads.map(src=>({src,attempt:0}));

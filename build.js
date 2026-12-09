@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const bundleMain = require('./bundle-js.cjs');
+const { versionProduction } = require('./version-assets.cjs');
 
 const root = __dirname;
 const out = path.join(root, 'dist');
@@ -31,5 +32,8 @@ for (const dir of ['assets', 'fonts', 'admin']) {
   if (fs.existsSync(source)) fs.cpSync(source, path.join(out, dir), { recursive: true });
 }
 
+
+// Version URLs only in the deployed runtime; local development stays unchanged.
+versionProduction(root, out);
 
 console.log(`Built static Mission Control site in ${out}`);
