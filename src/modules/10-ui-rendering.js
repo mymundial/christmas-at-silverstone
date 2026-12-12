@@ -282,7 +282,7 @@
     const finalCircuitOverview=state.completed.includes('northern');
     const noGpsOverview=state.mode==='demo';
     const localVirtualCircuitMode=state.mode==='live'&&localTestEnabled&&localTestRouteStatus().ready;
-    const circuitMode=noGpsOverview||state.completed.includes('entry')||finalCircuitOverview||localVirtualCircuitMode;
+    const circuitMode=noGpsOverview||circuitNavigationActive()||finalCircuitOverview||localVirtualCircuitMode;
     const circuitLayer=(finalCircuitOverview||noGpsOverview)
       ? `<div class="track-radar-map final-overview" id="trackRadarMap" aria-hidden="true"><div class="track-radar-art" id="trackRadarArt"></div></div>`
       : circuitMode

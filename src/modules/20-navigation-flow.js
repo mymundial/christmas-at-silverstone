@@ -235,12 +235,12 @@
     if(!isCurrentTarget&&!retrospectivelyAvailable) return;
     if(state.mode==='demo') clearDemo();
     if(state.missionOpen==='entry') return;
-    resetGeofenceRuntime();
+    if(!masterGpsRoute())resetGeofenceRuntime();
     if(state.missionPlayerTurnId!=='entry'){
       state.missionPlayerTurnId='entry';
       state.missionPlayerTurn=1;
     }
-    state={...state,missionOpen:'entry',missionReturnNav:state.nav||'radar',targetVisible:true,targetInRange:true,lastMessage:'CIRCUIT LINK SIGNAL DETECTED'};
+    state={...state,missionOpen:'entry',missionReturnNav:state.nav||'radar',...(!masterGpsRoute()?{targetVisible:true,targetInRange:true,lastMessage:'CIRCUIT LINK SIGNAL DETECTED'}:{})};
     save();render();
   }
 

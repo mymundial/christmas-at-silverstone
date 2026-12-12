@@ -1349,7 +1349,7 @@
     const finalCircuitOverview=state.completed.includes('northern');
     const noGpsOverview=state.mode==='demo';
     const localVirtualCircuitMode=state.mode==='live'&&localTestEnabled&&localTestRouteStatus().ready;
-    const circuitMode=noGpsOverview||state.completed.includes('entry')||finalCircuitOverview||localVirtualCircuitMode;
+    const circuitMode=noGpsOverview||circuitNavigationActive()||finalCircuitOverview||localVirtualCircuitMode;
     const circuitLayer=(finalCircuitOverview||noGpsOverview)
       ? `<div class="track-radar-map final-overview" id="trackRadarMap" aria-hidden="true"><div class="track-radar-art" id="trackRadarArt"></div></div>`
       : circuitMode
@@ -2054,12 +2054,12 @@
     if(!isCurrentTarget&&!retrospectivelyAvailable) return;
     if(state.mode==='demo') clearDemo();
     if(state.missionOpen==='entry') return;
-    resetGeofenceRuntime();
+    if(!masterGpsRoute())resetGeofenceRuntime();
     if(state.missionPlayerTurnId!=='entry'){
       state.missionPlayerTurnId='entry';
       state.missionPlayerTurn=1;
     }
-    state={...state,missionOpen:'entry',missionReturnNav:state.nav||'radar',targetVisible:true,targetInRange:true,lastMessage:'CIRCUIT LINK SIGNAL DETECTED'};
+    state={...state,missionOpen:'entry',missionReturnNav:state.nav||'radar',...(!masterGpsRoute()?{targetVisible:true,targetInRange:true,lastMessage:'CIRCUIT LINK SIGNAL DETECTED'}:{})};
     save();render();
   }
 
@@ -2411,6 +2411,7 @@
   }
   function disableGpsSetting(){
     stopGpsWatch();
+    resetGameplayRouteEvidence();
     lastGps=null;
     resetInstallationMusicZone();
     resetGeofenceRuntime();
@@ -2461,6 +2462,90 @@
   function recheckCurrentGps(){
     if(state.mode==='live'&&state.gpsEnabled!==false&&lastGps)processGps(lastGps,true,true);
   }
+  // Master-route navigation is independent of audio and of mission activation.
+  // The local test and No GPS profiles retain their existing progression rules.
+  let gameplayRouteGeometry=null,gameplayRoutePending=null,gameplayRouteAnchor=null;
+  function masterGpsRoute(){return state.mode==='live'&&!localTestEnabled;}
+  function circuitNavigationActive(){return state.completed.includes('entry')||(masterGpsRoute()&&state.routeIndex>ROUTE_START_INDEX);}
+  function gameplayRoute(){
+    if(gameplayRouteGeometry)return gameplayRouteGeometry;
+    // Reuse the surveyed start/end coordinates, not the music controller's state.
+    const origin=projectGeoToRoute(...MUSIC_ROUTE_POINTS[0][1]).distance;
+    const finish=forwardRouteDistance(origin,projectGeoToRoute(...MUSIC_ROUTE_POINTS[MUSIC_ROUTE_POINTS.length-1][2]).distance);
+    const checkpoints=CHECKPOINTS.map(cp=>isRouteCheckpoint(cp)?forwardRouteDistance(origin,projectGeoToRoute(cp.lat,cp.lng).distance):null);
+    return gameplayRouteGeometry={origin,finish,checkpoints};
+  }
+  function gameplayRoutePosition(fix){
+    const accuracy=Number(fix.accuracy);
+    if(!Number.isFinite(accuracy)||accuracy<0||accuracy>NEXT_PASS_ACCURACY_MAX)return null;
+    const route=gameplayRoute(),q=geoToCircuitMeters(fix.lat,fix.lng);
+    const candidates=[];
+    for(const seg of SILVERSTONE_ROUTE_SEGMENTS){
+      const vx=seg.b.x-seg.a.x,vy=seg.b.y-seg.a.y,len2=vx*vx+vy*vy;
+      const t=len2?Math.max(0,Math.min(1,((q.x-seg.a.x)*vx+(q.y-seg.a.y)*vy)/len2)):0;
+      const off=Math.hypot(q.x-seg.a.x-vx*t,q.y-seg.a.y-vy*t);
+      if(off<=MUSIC_ROUTE_WIDTH+accuracy)candidates.push({off,d:forwardRouteDistance(route.origin,seg.start+seg.length*t)});
+    }
+    candidates.sort((a,b)=>a.off-b.off);
+    const best=candidates[0];
+    if(!best||best.off>MUSIC_ROUTE_WIDTH)return null;
+    // Do not choose between physically close but route-distant sections when
+    // both lie within the GPS uncertainty. Neighbouring segments at corners
+    // are not competing lap sections.
+    if(candidates.some(c=>Math.min(forwardRouteDistance(best.d,c.d),forwardRouteDistance(c.d,best.d))>100&&c.off<=best.off+accuracy))return null;
+    // The section after the surveyed finish leads back towards Circuit Link.
+    // A new session there is treated as approaching the start, not finishing.
+    if(best.d>=route.finish&&state.routeIndex===ROUTE_START_INDEX)return {d:best.d-SILVERSTONE_ROUTE_LENGTH,index:ROUTE_START_INDEX};
+    let index=ROUTE_START_INDEX;
+    while(index<CHECKPOINTS.length){
+      const cp=CHECKPOINTS[index];
+      // Passing a centre point is not enough: retain the current activation
+      // until its existing radius is clearly behind the fix (with uncertainty).
+      if(best.d<=route.checkpoints[index]+cp.activationRadius+accuracy||distanceMetres(fix.lat,fix.lng,cp.lat,cp.lng)<=cp.activationRadius)break;
+      index=nextRouteIndex(index);
+    }
+    return {d:best.d,index};
+  }
+  function resetGameplayRouteEvidence(){gameplayRoutePending=null;gameplayRouteAnchor=null;}
+  function recoverGameplayRoute(fix,now){
+    if(!masterGpsRoute()){resetGameplayRouteEvidence();return false;}
+    const stamp=Number(fix.timestamp);
+    if(!Number.isFinite(stamp)||stamp>now+1000||now-stamp>15000){gameplayRoutePending=null;return false;}
+    if(gameplayRouteAnchor&&stamp<=gameplayRouteAnchor.stamp||gameplayRoutePending&&stamp<=gameplayRoutePending.stamp)return false;
+    const pos=gameplayRoutePosition(fix);
+    if(!pos){gameplayRoutePending=null;return false;}
+    const anchor=gameplayRouteAnchor;
+    const elapsed=anchor?(stamp-anchor.stamp)/1000:Infinity;
+    const jump=anchor&&elapsed<15&&(pos.d-anchor.d < -35||pos.d-anchor.d>Math.max(75,elapsed*20+35));
+    const idx=normaliseProgressRouteIndex(pos.index,state.completed);
+    if(idx<=state.routeIndex){
+      gameplayRoutePending=null;
+      if(!jump)gameplayRouteAnchor={d:pos.d,stamp};
+      return false;
+    }
+    const pending=gameplayRoutePending;
+    if(!pending||stamp-pending.stamp>15000||pos.d-pending.d< -35||pos.d-pending.d>Math.max(75,(stamp-pending.stamp)/1000*20+35)){
+      gameplayRoutePending={d:pos.d,first:pos.d,stamp,since:stamp,hits:1,index:idx};return false;
+    }
+    pending.d=pos.d;pending.stamp=stamp;pending.hits++;pending.index=Math.min(pending.index,idx);
+    // A sudden distant jump needs sustained forward movement before accepting
+    // a new section; ordinary late entry needs two fresh fixes and normal dwell.
+    if(pending.hits<2||stamp-pending.since<NEXT_PASS_DWELL_MS||(jump&&(pending.hits<3||stamp-pending.since<4000||pos.d-pending.first<10)))return false;
+    const target=normaliseProgressRouteIndex(pending.index,state.completed);
+    gameplayRoutePending=null;gameplayRouteAnchor={d:pos.d,stamp};
+    if(target<=state.routeIndex)return false;
+    const available=new Set(state.available);
+    for(let i=state.routeIndex;i<target;i=nextRouteIndex(i)){
+      const cp=CHECKPOINTS[i];if(cp?.playable&&!state.completed.includes(cp.id))available.add(cp.id);
+    }
+    const nextEvidence=upcomingActivationEvidence;
+    state.routeIndex=target;state.available=[...available];
+    state.targetVisible=false;state.targetInRange=false;state.distance=null;
+    resetGeofenceRuntime();
+    restoreUpcomingActivationEvidence(nextEvidence);
+    save();
+    return true;
+  }
   function processGps(fix,force=false,recheckOnly=false){
     if(!fix||!Number.isFinite(fix.lat)||!Number.isFinite(fix.lng)) return;
     lastGps=fix;
@@ -2468,6 +2553,8 @@
     if(IS_ADMIN){updateAdminGps();return;}
     if(!recheckOnly)updateInstallationMusicZone(fix);
     if(!state.onboarded||state.mode!=='live'||state.gpsEnabled===false){save();return;}
+    const routeRecovered=!recheckOnly&&recoverGameplayRoute(fix,Date.now());
+    if(routeRecovered&&!state.missionOpen&&state.nav==='missions'&&document.querySelector('.missions-log')){renderNavShell();bindGlobal();}
     // Track checkpoints throughout gameplay and completion/changeover screens.
     // updateRadarLive already avoids touching the open mission DOM.
     const cp=current();
@@ -2490,8 +2577,8 @@
       // A navigation refresh is not another qualifying GPS observation. Keep
       // the confirmed latch, but never advance hit counters or dwell timers.
       const ready=state.available.includes(cp.id);
-      state.targetInRange=inRangeLatched||(ready&&cp.type==='activation');
-      state.targetVisible=state.targetInRange||detectable||(cp.type!=='activation'&&state.completed.includes('entry'));
+      state.targetInRange=inRangeLatched||(ready&&cp.type==='activation'&&!masterGpsRoute());
+      state.targetVisible=state.targetInRange||detectable||(cp.type!=='activation'&&circuitNavigationActive());
       if(state.targetInRange&&cp.type!=='activation')inRangeLatched=true;
       save();updateRadarLive();return;
     }
@@ -2524,9 +2611,8 @@
       return false;
     };
 
-    if(cp.type==='activation'){
-      // Circuit Link is a required entry step: latch its START availability,
-      // but never open the activation from a GPS callback.
+    if(cp.type==='activation'&&!masterGpsRoute()){
+      // Preserve the existing local test profile's entry behaviour.
       const activationConfirmed=registerActivationFix();
       const wasAvailable=state.available.includes(cp.id);
       if(activationConfirmed||nextPassConfirmed) unlockMission(cp.id);
@@ -2541,7 +2627,7 @@
       // Once Circuit Link has been completed the circuit itself becomes the
       // navigation environment, so the current/next checkpoint remains visible
       // even when it is outside the old proximity-only detection radius.
-      state.targetVisible=state.completed.includes('entry')?true:detectable;
+      state.targetVisible=circuitNavigationActive()?true:detectable;
 
       // `available` is persisted when a checkpoint has already been entered.
       // This lets a refresh recover the same leave-without-completing behaviour:
@@ -2608,7 +2694,7 @@
   }
 
   function primeCurrentCircuitTarget(){
-    if(!state.completed.includes('entry')) return false;
+    if(!circuitNavigationActive()) return false;
     const cp=current();
     const cfg=activeConfig(cp);
     if(!cp||!cfg) return false;
@@ -2670,7 +2756,10 @@
     const target=document.querySelector('.target-dot');
     const finalCircuitOverview=state.completed.includes('northern');
     const localVirtualCircuitMode=state.mode==='live'&&localTestEnabled&&localTestRouteStatus().ready;
-    const circuitMode=state.mode==='demo'||state.completed.includes('entry')||finalCircuitOverview||localVirtualCircuitMode;
+    const circuitMode=state.mode==='demo'||circuitNavigationActive()||finalCircuitOverview||localVirtualCircuitMode;
+    if(masterGpsRoute()&&document.querySelector('.radar-page')&&Boolean(document.getElementById('trackRadarMap'))!==circuitMode){
+      renderNavShell();bindGlobal();updateRadarLive();return;
+    }
     if(finalCircuitOverview||state.mode==='demo'){
       if(target) target.classList.add('hidden');
       // Final mission state is a static full-circuit overview. GPS/Demo movement
